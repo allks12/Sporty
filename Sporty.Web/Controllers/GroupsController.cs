@@ -6,6 +6,7 @@ using Sporty.Data.Identity;
 using Sporty.Services.Common;
 using Sporty.Services.Groups;
 using Sporty.Web.Models;
+using Sporty.Web.Weather;
 
 namespace Sporty.Web.Controllers;
 
@@ -14,15 +15,18 @@ public class GroupsController : Controller
     private readonly IGroupSearchService _searchService;
     private readonly IGroupService _groupService;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IGeocodingService _geocodingService;
 
     public GroupsController(
         IGroupSearchService searchService,
         IGroupService groupService,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        IGeocodingService geocodingService)
     {
         _searchService = searchService;
         _groupService = groupService;
         _userManager = userManager;
+        _geocodingService = geocodingService;
     }
 
     [HttpGet]
@@ -147,5 +151,35 @@ public class GroupsController : Controller
 
         ViewBag.Sports = new SelectList(sports, "Key", "Value");
         ViewBag.Districts = new SelectList(districts, "Key", "Value");
+    }
+    
+    [Authorize]
+    [HttpGet]
+    public async Task<IActionResult> GeocodeAddress(string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return Json(new { found = false });
+        }
+
+        var trimmed = query.Trim();
+        var normalizedQuery =
+            trimmed.Contains("софия", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Contains("sofia", StringComparison.OrdinalIgnoreCase)
+                ? trimmed
+                : $"{trimmed}, София";
+
+        var location = await _geocodingService.GetLocationAsync(normalizedQuery);
+        if (location is null)
+        {
+            return Json(new { found = false });
+        }
+
+        return Json(new
+        {
+            found = true,
+            latitude = location.Value.latitude,
+            longitude = location.Value.longitude
+        });
     }
 }
