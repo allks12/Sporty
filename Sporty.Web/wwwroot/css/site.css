@@ -1298,3 +1298,20 @@ a.sporty-button-secondary {
             width: 100%;
         }
 }
+
+ .sporty-create-map-header {
+     display: flex;
+     justify-content: space-between;
+     align-items: center;
+     flex-wrap: wrap;
+     gap: 8px;
+ }
+
+ .sporty-create-map {
+     height: 300px;
+     width: 100%;
+     border-radius: 14px;
+     border: 1px solid #dce6df;
+     overflow: hidden;
+     z-index: 1;
+ }
