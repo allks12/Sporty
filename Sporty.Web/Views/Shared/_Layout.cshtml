@@ -1,3 +1,19 @@
+@using Microsoft.AspNetCore.Identity
+@using Sporty.Data.Identity
+@using Sporty.Services.Notifications
+
+@inject UserManager<ApplicationUser> UserManager
+@inject INotificationService NotificationService
+
+@{ var unreadNotificationCount = 0;
+if(User.Identity?.IsAuthenticated == true) {
+    var userId = UserManager.GetUserId(User);
+    if(!string.IsNullOrEmpty(userId)) {
+        unreadNotificationCount = await NotificationService.GetUnreadCountAsync(userId);
+    }
+}
+}
+
 <!DOCTYPE html>
 <html lang="bg">
 <head>
@@ -48,6 +64,10 @@
                                asp-controller="Notifications"
                                asp-action="Index">
                                 Известия
+                                
+                                @if(unreadNotificationCount > 0) {
+                                    <span class="badge rounded-pill bg-danger ms-1">@unreadNotificationCount></span>
+                                }
                             </a>
                         }
 
@@ -103,7 +123,13 @@
            class="sporty-mobile-nav-item">
             <img src="~/images/nav-notifications.svg"
                  width="22" height="22" alt="" />
-            <span>Известия</span>
+            <span>
+            Известия
+            
+            @if(unreadNotificationCount > 0) {
+                <span class="badge rounded-pill bg-danger ms-1">@unreadNotificationCount></span>
+            }
+            </span>
         </a>
     </nav>
 }

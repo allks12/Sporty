@@ -1,80 +1,51 @@
-﻿@{
+﻿@model IEnumerable<Sporty.Data.Entities.Notification>
+
+@{
     ViewData["Title"] = "Известия";
+    var unreadCount = (int)ViewBag.UnreadCount;
 }
 
 <section class="sporty-notifications">
     <h1>Известия</h1>
 
     <p class="sporty-notifications-count">
-        2 непрочетени
+        @unreadCount непрочетени
     </p>
 
-    <ul class="sporty-notifications-list">
-        <li>
-            <article class="sporty-notification is-unread">
+    @if(!Model.Any()) {
+        <partial name="_EmptyState" />
+    }
+    else {
+        <ul class="sporty-notifications-list">
+        @foreach(var notification in Model) {
+            <li>
+                <article class="sporty-notification @(notification.IsRead ? "" : "is-unread")">
+
                 <h2>
-                    <span class="sporty-notification-dot"
-                          aria-hidden="true"></span>
-                    <span class="visually-hidden">Непрочетено: </span>
-                    Освободи се място
+                    @if(!notification.IsRead) {
+                        <span class="sporty-notification-dot" aria-hidden=true></span>
+                        <span class="visually-hidden">Непрочетено:</span>
+                    }
+                    @notification.Title
                 </h2>
 
-                <p>
-                    Можеш да се включиш във „Волейбол в неделя“.
-                </p>
+                <p>@notification.Message</p>
+                <span class="sporty-notifications-time">@notification.CreatedAtUtc.ToLocalTime().ToString("dd.MM.yyyy • HH:mm")</span>
 
-                <span class="sporty-notification-time">
-                    Преди 5 мин.
-                </span>
+                @if(!notification.IsRead) {
+                    <form asp-controller="Notifications"
+                        asp-action="MarkAsRead"
+                        asp-route-id="@notification.NotificationId"
+                        method="post">
+
+                        @Html.AntiForgeryToken()
+
+                        <button type="submit" class="btn btn-sm btn-outline-sporty mt-2">Маркирай като прочетено</button>
+                    </form>
+                }
             </article>
         </li>
-
-        <li>
-            <article class="sporty-notification is-unread">
-                <h2>
-                    <span class="sporty-notification-dot"
-                          aria-hidden="true"></span>
-                    <span class="visually-hidden">Непрочетено: </span>
-                    Играта е потвърдена
-                </h2>
-
-                <p>
-                    „Баскетбол след работа“ е потвърдена.
-                </p>
-
-                <span class="sporty-notification-time">
-                    Преди 20 мин.
-                </span>
-            </article>
-        </li>
-
-        <li>
-            <article class="sporty-notification">
-                <h2>Нов участник</h2>
-
-                <p>
-                    Мария се включи във „Вечерен мач в Младост“.
-                </p>
-
-                <span class="sporty-notification-time">
-                    Днес, 09:30
-                </span>
-            </article>
-        </li>
-
-        <li>
-            <article class="sporty-notification">
-                <h2>Групата е отменена</h2>
-
-                <p>
-                    „Футбол в петък“ е отменена поради
-                    недостатъчен брой участници.
-                </p>
-
-                <span class="sporty-notification-time">
-                    Вчера, 18:00
-                </span>
-            </article>
-        </li>
-    </ul>
+        }
+        </ul>
+    }
 </section>

@@ -5,6 +5,7 @@ using Sporty.Data.Identity;
 using Sporty.Services.Identity;
 using Sporty.Web.Weather;
 using Sporty.Services.Groups;
+using Sporty.Services.Notifications;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -55,6 +56,7 @@ builder.Services.AddScoped<IGroupSearchService, GroupSearchService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IdentitySeeder>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 
 var app = builder.Build();
 

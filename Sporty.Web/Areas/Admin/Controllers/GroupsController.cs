@@ -6,6 +6,7 @@ using Sporty.Data.Contexts;
 using Sporty.Data.Entities;
 using Sporty.Data.Identity;
 using Sporty.Services.Groups;
+using Sporty.Services.Notifications;
 
 namespace Sporty.Web.Areas.Admin.Controllers;
 
@@ -16,15 +17,18 @@ public class GroupsController : Controller
     private readonly SportyDbContext _context;
     private readonly IGroupService _groupService;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly INotificationService _notificationService;
 
     public GroupsController(
         SportyDbContext context,
         IGroupService groupService,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        INotificationService notificationService)
     {
         _context = context;
         _groupService = groupService;
         _userManager = userManager;
+        _notificationService = notificationService;
     }
 
     public async Task<IActionResult> Index(string? search = null, string? status = null)
@@ -75,6 +79,7 @@ public class GroupsController : Controller
         var group = await _context.Groups
             .Include(g => g.Sport)
             .Include(g => g.TimeSlot)
+            .Include(g => g.Members)
             .FirstOrDefaultAsync(g => g.GroupId == id);
 
         if (group != null)
@@ -88,6 +93,14 @@ public class GroupsController : Controller
 
             await _context.SaveChangesAsync();
             var label = group.Sport?.SportName ?? $"Група #{group.GroupId}";
+
+            var userIds = group.Members
+                .Where(m => m.ParticipantStatus == ParticipantStatus.Registered)
+                .Select(m => m.UserId)
+                .Append(group.OrganizerId ?? string.Empty);
+
+            await _notificationService.CreateForUsersAsync(userIds, "Групата е отменена", $"Група „{label}“ беше отменена.");
+
             TempData["Success"] = $"Група „{label}“ беше отменена.";
         }
 
@@ -101,6 +114,7 @@ public class GroupsController : Controller
         var groups = await _context.Groups
             .Include(g => g.Members)
             .Include(g => g.TimeSlot)
+            .Include(g => g.Sport)
             .Where(g => g.Status != GroupStatus.Cancelled)
             .ToListAsync();
 
@@ -136,6 +150,25 @@ public class GroupsController : Controller
             if (g.Status != previousStatus)
             {
                 updatedCount++;
+                var label = g.Sport?.SportName ?? $"Група #{g.GroupId}";
+                var userIds = g.Members
+                    .Where(m => m.ParticipantStatus == ParticipantStatus.Registered)
+                    .Select(m => m.UserId)
+                    .Append(g.OrganizerId ?? string.Empty);
+                var notificationTitle = g.Status switch {
+                    GroupStatus.Confirmed => "Играта е потвърдена",
+                    GroupStatus.Cancelled => "Групата е отменена",
+                    GroupStatus.Full => "Групата е пълна",
+                    _ => "Промяна в групата"
+                };
+                var notificationMessage = g.Status switch {
+                    GroupStatus.Confirmed => $"Група „{label}“ беше потвърдена.",
+                    GroupStatus.Cancelled => $"Група „{label}“ беше отменена.",
+                    GroupStatus.Full => $"Група „{label}“ вече е пълна.",
+                    _ => $"Статусът на група „{label}“ беше променен."
+                };
+
+                await _notificationService.CreateForUsersAsync(userIds, notificationTitle, notificationMessage);
             }
         }
 
