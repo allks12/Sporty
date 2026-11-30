@@ -8,7 +8,7 @@ public class ParticipationRules
     => registeredCountIncludingOrganizer >= minMembers;
     
     public static ParticipantStatus DecideStatus(int registeredCount, int? maxMembers) =>
-        maxMembers.HasValue || registeredCount < maxMembers.Value
+        !maxMembers.HasValue || registeredCount < maxMembers.Value
             ? ParticipantStatus.Registered
             : ParticipantStatus.Waitlisted;
     

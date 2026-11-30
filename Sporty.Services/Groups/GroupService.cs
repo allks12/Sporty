@@ -244,11 +244,11 @@ public class GroupService : IGroupService {
                 "Избраният час вече е резервиран.");
         }
         
-        var nowUtc = GetCurrentBulgarianTime();
-        var maxAllowedStart = nowUtc.AddDays(7);
+        var nowSofia = GetCurrentBulgarianTime();
+        var maxAllowedStart = nowSofia.AddDays(7);
         
         var slotStart = DateTime.SpecifyKind(slot.StartAt, DateTimeKind.Unspecified);
-        var nowUnspecified = DateTime.SpecifyKind(nowUtc, DateTimeKind.Unspecified);
+        var nowUnspecified = DateTime.SpecifyKind(nowSofia, DateTimeKind.Unspecified);
         var maxAllowedUnspecified = DateTime.SpecifyKind(maxAllowedStart, DateTimeKind.Unspecified);
 
         if (slotStart <= nowUnspecified)
@@ -275,7 +275,8 @@ public class GroupService : IGroupService {
             Date = DateOnly.FromDateTime(slotStart),
             StartTime = TimeOnly.FromDateTime(slotStart),
             MinMembers = minMembers,
-            MaxMembers = maxMembers
+            MaxMembers = maxMembers,
+            TimeSlotId = slot.TimeSlotId
         };
 
         var created = await CreateAsync(organizerId, input);
@@ -302,6 +303,7 @@ public class GroupService : IGroupService {
             StartAt = input.Date!.Value.ToDateTime(input.StartTime!.Value),
             MinMembers = input.MinMembers,
             MaxMembers = input.MaxMembers!.Value,
+            TimeSlotId = input.TimeSlotId,
             Status = GroupStatus.Open
         };
 

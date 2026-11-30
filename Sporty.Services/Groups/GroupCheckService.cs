@@ -30,15 +30,15 @@ public class GroupCheckService : IGroupCheckService
 
     public async Task<GroupCheckReport> RunAsync(CancellationToken cancellationToken = default)
     {
-        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
-        var deadlineUtc = DateTime.SpecifyKind(nowUtc.AddHours(24), DateTimeKind.Unspecified);
-        
+        var nowSofia = GetCurrentBulgarianTimeUnspecified();
+        var deadlineSofia = nowSofia.AddHours(24);
+
         var candidateIds = await _db.Groups
             .Where(g => (g.Status == GroupStatus.Open || g.Status == GroupStatus.Full)
-                        && g.StartAt <= deadlineUtc)
+                        && g.StartAt <= deadlineSofia)
             .Select(g => g.GroupId)
             .ToListAsync(cancellationToken);
-        
+
         var confirmedCount = 0;
         var cancelledCount = 0;
 
@@ -46,7 +46,7 @@ public class GroupCheckService : IGroupCheckService
         {
             try
             {
-                var outcome = await ProcessSingleGroupAsync(groupId, nowUtc, cancellationToken);
+                var outcome = await ProcessSingleGroupAsync(groupId, cancellationToken);
                 if (outcome == GroupStatus.Confirmed)
                 {
                     confirmedCount++;
@@ -61,23 +61,23 @@ public class GroupCheckService : IGroupCheckService
                 _logger.LogError(exception, "Грешка при автоматична проверка на група {GroupId}.", groupId);
             }
         }
-        var completedCount = await MarkCompletedGroupsAsync(nowUtc, cancellationToken);
-            
+
+        var completedCount = await MarkCompletedGroupsAsync(nowSofia, cancellationToken);
+
         return new GroupCheckReport(confirmedCount, cancelledCount, completedCount);
     }
 
     private async Task<GroupStatus?> ProcessSingleGroupAsync(
-        int groupId, 
-        DateTime nowUtc,
+        int groupId,
         CancellationToken cancellationToken)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
-        
+
         await _db.Database.ExecuteSqlRawAsync(
             """SELECT 1 FROM "Groups" WHERE "GroupId" = {0} FOR UPDATE;""",
             [groupId],
             cancellationToken);
-        
+
         var group = await _db.Groups
             .Include(g => g.Members)
             .FirstOrDefaultAsync(g => g.GroupId == groupId, cancellationToken);
@@ -87,31 +87,31 @@ public class GroupCheckService : IGroupCheckService
             await transaction.RollbackAsync(cancellationToken);
             return null;
         }
-        
+
         var registeredCount = group.Members.Count(m => m.ParticipantStatus == ParticipantStatus.Registered);
-        
+
         var minMembers = group.MinMembers ?? 2;
         var targetStatus = ParticipationRules.MeetsMin(registeredCount, minMembers)
             ? GroupStatus.Confirmed
             : GroupStatus.Cancelled;
-        
+
         if (!GroupStateMachine.TryTransition(group, targetStatus))
         {
             await transaction.RollbackAsync(cancellationToken);
             return null;
         }
-        
+
         if (targetStatus == GroupStatus.Cancelled && group.TimeSlotId.HasValue)
         {
             await ReleaseTimeSlotIfPresentAsync(group.TimeSlotId.Value, cancellationToken);
         }
-        
+
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return targetStatus;
     }
-    
+
     private async Task ReleaseTimeSlotIfPresentAsync(int timeSlotId, CancellationToken cancellationToken)
     {
         var slot = await _db.TimeSlots.FirstOrDefaultAsync(t => t.TimeSlotId == timeSlotId, cancellationToken);
@@ -122,13 +122,11 @@ public class GroupCheckService : IGroupCheckService
 
         slot.IsReserved = false;
     }
-    
-    private async Task<int> MarkCompletedGroupsAsync(DateTime nowUtc, CancellationToken cancellationToken)
+
+    private async Task<int> MarkCompletedGroupsAsync(DateTime nowSofia, CancellationToken cancellationToken)
     {
-        var nowUnspecified = DateTime.SpecifyKind(nowUtc, DateTimeKind.Unspecified);
-            
         var confirmedGroups = await _db.Groups
-            .Where(g => g.Status == GroupStatus.Confirmed && g.StartAt <= nowUnspecified)
+            .Where(g => g.Status == GroupStatus.Confirmed && g.StartAt <= nowSofia)
             .ToListAsync(cancellationToken);
 
         foreach (var group in confirmedGroups)
@@ -142,5 +140,12 @@ public class GroupCheckService : IGroupCheckService
         }
 
         return confirmedGroups.Count;
+    }
+
+    private DateTime GetCurrentBulgarianTimeUnspecified()
+    {
+        var sofiaTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Sofia");
+        var sofiaLocal = TimeZoneInfo.ConvertTime(_timeProvider.GetUtcNow(), sofiaTimeZone).DateTime;
+        return DateTime.SpecifyKind(sofiaLocal, DateTimeKind.Unspecified);
     }
 }
