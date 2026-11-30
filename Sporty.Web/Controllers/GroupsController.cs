@@ -25,8 +25,7 @@ public class GroupsController : Controller
         IGroupSearchService searchService,
         IGroupService groupService,
         UserManager<ApplicationUser> userManager,
-        IGeocodingService geocodingService)
-        UserManager<ApplicationUser> userManager,
+        IGeocodingService geocodingService,
         SportyDbContext db)
     {
         _searchService = searchService;
