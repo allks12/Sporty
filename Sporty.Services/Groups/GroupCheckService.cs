@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Sporty.Data.Contexts;
 using Sporty.Data.Entities;
+using Sporty.Services.Notifications;
 
 namespace Sporty.Services.Groups;
 
@@ -17,15 +18,18 @@ public class GroupCheckService : IGroupCheckService
     private readonly SportyDbContext _db;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<GroupCheckService> _logger;
+    private readonly INotificationService _notificationService;
 
     public GroupCheckService(
         SportyDbContext db,
         TimeProvider timeProvider,
-        ILogger<GroupCheckService> logger)
+        ILogger<GroupCheckService> logger,
+        INotificationService notificationService)
     {
         _db = db;
         _timeProvider = timeProvider;
         _logger = logger;
+        _notificationService = notificationService;
     }
 
     public async Task<GroupCheckReport> RunAsync(CancellationToken cancellationToken = default)
@@ -107,6 +111,28 @@ public class GroupCheckService : IGroupCheckService
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+
+        var userIds = group.Members
+            .Where(m => m.ParticipantStatus == ParticipantStatus.Registered)
+            .Select(m => m.UserId)
+            .Append(group.OrganizerId ?? string.Empty)
+            .ToList();
+
+        if (targetStatus == GroupStatus.Confirmed)
+        {
+            await _notificationService.CreateForUsersAsync(
+                userIds,
+                "Групата е потвърдена",
+                $"Група #{group.GroupId} е потвърдена и ще се проведе на {group.StartAt:dd.MM.yyyy HH:mm}.");
+        }
+        else if (targetStatus == GroupStatus.Cancelled)
+        {
+            await _notificationService.CreateForUsersAsync(
+                userIds,
+                "Групата е отменена",
+                $"Група #{group.GroupId} е отменена и няма да се проведе.");
+        }
+
         await transaction.CommitAsync(cancellationToken);
 
         return targetStatus;
