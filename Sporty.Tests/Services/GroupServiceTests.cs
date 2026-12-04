@@ -5,6 +5,7 @@ using Sporty.Data.Entities;
 using Sporty.Services.Common;
 using Sporty.Services.Groups;
 using Sporty.Tests.Infrastructure;
+using Sporty.Services.Notifications;
 
 namespace Sporty.Tests.Services;
 
@@ -25,7 +26,7 @@ public class GroupServiceTests {
     }
 
     private static GroupService CreateService(SportyDbContext db) =>
-        new(db, new FakeTimeProvider(SportyWebApplicationFactory.Now));
+        new(db, new FakeTimeProvider(SportyWebApplicationFactory.Now), new NotificationService(db, new FakeTimeProvider(SportyWebApplicationFactory.Now)));
 
     private static CreateGroupInput ValidInput() => new() {
         SportId = 1,
