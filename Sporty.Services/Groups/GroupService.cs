@@ -225,7 +225,7 @@ public class GroupService : IGroupService {
             .Distinct()
             .ToList();
 
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null;
 
         db.GroupMembers.RemoveRange(group.Members);
         db.Groups.Remove(group);
@@ -235,7 +235,10 @@ public class GroupService : IGroupService {
         {
             await notificationService.CreateForUsersAsync(userIds, "Групата е изтрита", $"Група #{group.GroupId} беше изтрита.");
         }
-        await transaction.CommitAsync();
+        if(transaction is not null)
+        {
+            await transaction.CommitAsync();
+        }
         return OperationResult<int>.Success(groupId);
     }
 
