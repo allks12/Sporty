@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Sporty.Data.Contexts;
 using Sporty.Data.Entities;
 using Sporty.Services.Common;
+using Sporty.Services.Notifications;
 
 namespace Sporty.Services.Groups;
 
@@ -25,10 +26,12 @@ public interface IGroupService {
 public class GroupService : IGroupService {
     private readonly SportyDbContext db;
     private readonly TimeProvider timeProvider;
+    private readonly INotificationService notificationService;
 
-    public GroupService(SportyDbContext db, TimeProvider timeProvider) {
+    public GroupService(SportyDbContext db, TimeProvider timeProvider, INotificationService notificationService) {
         this.db = db;
         this.timeProvider = timeProvider;
+        this.notificationService = notificationService;
     }
 
     public async Task<OperationResult<int>> CreateAsync(string organizerId, CreateGroupInput input) {
@@ -95,6 +98,12 @@ public class GroupService : IGroupService {
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        if(participantStatus == ParticipantStatus.Registered && !string.IsNullOrWhiteSpace(group.OrganizerId))
+        {
+            await notificationService.CreateForUsersAsync([group.OrganizerId], "Нов участник", $"Към група #{group.GroupId} се присъедини нов участник.");
+        }
+
         await transaction.CommitAsync(cancellationToken);
         
         return OperationResult<ParticipantStatus>.Success(participantStatus);
@@ -149,10 +158,11 @@ public class GroupService : IGroupService {
         db.GroupMembers.Remove(member);
 
         ParticipantStatus? promotedStatus = null;
+        GroupMember? nextWaitlisted = null;
 
         if (wasRegistered)
         {
-            var nextWaitlisted = ParticipationRules.NextFromWaitlist(group.Members);
+            nextWaitlisted = ParticipationRules.NextFromWaitlist(group.Members);
 
             if (nextWaitlisted is not null)
             {
@@ -166,6 +176,17 @@ public class GroupService : IGroupService {
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        if(wasRegistered && !string.IsNullOrWhiteSpace(group.OrganizerId))
+        {
+            await notificationService.CreateForUsersAsync([group.OrganizerId], "Участник напусна", $"В група #{group.GroupId} един участник напусна.");
+        }
+
+        if(nextWaitlisted is not null)
+        {
+            await notificationService.CreateForUsersAsync([nextWaitlisted.UserId], "Освободи се място", $"Ти си преместен от списъка с чакащи в група #{group.GroupId}.");
+        }
+
         await transaction.CommitAsync(cancellationToken);
 
         return OperationResult<ParticipantStatus?>.Success(promotedStatus);
@@ -197,9 +218,27 @@ public class GroupService : IGroupService {
             return OperationResult<int>.Failure(ErrorCode.Forbidden, "Можеш да изтриеш само своя група.");
         }
 
+        var userIds = group.Members
+            .Select(m => m.UserId)
+            .Append(group.OrganizerId ?? string.Empty)
+            .Where(id => !string.IsNullOrWhiteSpace(id) && id != userId)
+            .Distinct()
+            .ToList();
+
+        await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null;
+
         db.GroupMembers.RemoveRange(group.Members);
         db.Groups.Remove(group);
         await db.SaveChangesAsync();
+
+        if(userIds.Count > 0)
+        {
+            await notificationService.CreateForUsersAsync(userIds, "Групата е изтрита", $"Група #{group.GroupId} беше изтрита.");
+        }
+        if(transaction is not null)
+        {
+            await transaction.CommitAsync();
+        }
         return OperationResult<int>.Success(groupId);
     }
 

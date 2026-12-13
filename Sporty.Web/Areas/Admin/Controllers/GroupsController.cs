@@ -6,6 +6,7 @@ using Sporty.Data.Contexts;
 using Sporty.Data.Entities;
 using Sporty.Data.Identity;
 using Sporty.Services.Groups;
+using Sporty.Services.Notifications;
 
 namespace Sporty.Web.Areas.Admin.Controllers;
 
@@ -16,15 +17,21 @@ public class GroupsController : Controller
     private readonly SportyDbContext _context;
     private readonly IGroupService _groupService;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly INotificationService _notificationService;
+    private readonly IGroupCheckService _groupCheckService;
 
     public GroupsController(
         SportyDbContext context,
         IGroupService groupService,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        INotificationService notificationService,
+        IGroupCheckService groupCheckService)
     {
         _context = context;
         _groupService = groupService;
         _userManager = userManager;
+        _notificationService = notificationService;
+        _groupCheckService = groupCheckService;
     }
 
     public async Task<IActionResult> Index(string? search = null, string? status = null)
@@ -75,10 +82,24 @@ public class GroupsController : Controller
         var group = await _context.Groups
             .Include(g => g.Sport)
             .Include(g => g.TimeSlot)
+            .Include(g => g.Members)
             .FirstOrDefaultAsync(g => g.GroupId == id);
 
         if (group != null)
         {
+            if(group.Status == GroupStatus.Cancelled)
+            {
+                TempData["Error"] = "Групата вече е отменена.";
+                return RedirectToAction(nameof(Index), new { search, status });
+            }
+            if(group.Status == GroupStatus.Completed)
+            {
+                TempData["Error"] = "Групата вече е приключила и не може да бъде отменена.";
+                return RedirectToAction(nameof(Index), new { search, status });
+            }
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
             group.Status = GroupStatus.Cancelled;
 
             if (group.TimeSlot != null)
@@ -88,6 +109,17 @@ public class GroupsController : Controller
 
             await _context.SaveChangesAsync();
             var label = group.Sport?.SportName ?? $"Група #{group.GroupId}";
+
+            var userIds = group.Members
+                .Where(m => m.ParticipantStatus == ParticipantStatus.Registered)
+                .Select(m => m.UserId)
+                .Append(group.OrganizerId ?? string.Empty)
+                .Distinct();
+            await _context.SaveChangesAsync();
+
+            await _notificationService.CreateForUsersAsync(userIds, "Групата е отменена", $"Група „{label}“ беше отменена.");
+            await transaction.CommitAsync();
+            
             TempData["Success"] = $"Група „{label}“ беше отменена.";
         }
 
@@ -98,46 +130,9 @@ public class GroupsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RunCheck(string? search = null, string? status = null)
     {
-        var groups = await _context.Groups
-            .Include(g => g.Members)
-            .Include(g => g.TimeSlot)
-            .Where(g => g.Status != GroupStatus.Cancelled)
-            .ToListAsync();
+        var groups = await _groupCheckService.RunAsync();
 
-        var updatedCount = 0;
-
-        foreach (var g in groups)
-        {
-            var registeredCount = g.Members?.Count(m => m.ParticipantStatus == ParticipantStatus.Registered) ?? 0;
-            var minRequired = g.MinMembers ?? 0;
-            var previousStatus = g.Status;
-
-            if (g.StartAt < DateTime.UtcNow && registeredCount < minRequired)
-            {
-                g.Status = GroupStatus.Cancelled;
-                if (g.TimeSlot != null)
-                {
-                    g.TimeSlot.IsReserved = false;
-                }
-            }
-            else if (g.MaxMembers > 0 && registeredCount >= g.MaxMembers)
-            {
-                g.Status = GroupStatus.Full;
-            }
-            else if (minRequired > 0 && registeredCount >= minRequired)
-            {
-                g.Status = GroupStatus.Confirmed;
-            }
-            else
-            {
-                g.Status = GroupStatus.Open;
-            }
-
-            if (g.Status != previousStatus)
-            {
-                updatedCount++;
-            }
-        }
+        var updatedCount = groups.ConfirmedCount + groups.CancelledCount + groups.CompletedCount;
 
         _context.GroupStatusCheckLogs.Add(new GroupStatusCheckLog
         {
@@ -146,8 +141,8 @@ public class GroupsController : Controller
         });
 
         await _context.SaveChangesAsync();
-        TempData["Success"] = $"Проверката приключи ({DateTime.Now:dd.MM.yyyy • HH:mm}). Обновени групи: {updatedCount}.";
 
+        TempData["Success"] = $"Проверката приключи ({DateTime.Now:dd.MM.yyyy • HH:mm}). Обновени групи: {updatedCount}.";
         return RedirectToAction(nameof(Index), new { search, status });
     }
 
