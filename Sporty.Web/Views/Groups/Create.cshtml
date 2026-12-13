@@ -1,6 +1,8 @@
 ﻿@model Sporty.Services.Groups.CreateGroupInput
 @{
     ViewData["Title"] = "Създай група";
+    var useVenue = Context.Request.HasFormContentType
+        && (await Context.Request.ReadFormAsync())["LocationMode"] == "venue";
 }
 
 <section class="sporty-create">
@@ -10,8 +12,11 @@
         Покани хора за следващата игра.
     </p>
 
-    <form class="sporty-create-form" asp-action="Create" method="post">
-        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+   <form class="sporty-create-form" asp-action="Create" method="post">
+    <input type="hidden" id="location-mode" name="LocationMode"
+           value="@(useVenue ? "venue" : "custom")" />
+
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
 
         <fieldset class="sporty-create-location-choice">
             <legend>Избери място</legend>
@@ -61,10 +66,9 @@
             </div>
 
             <div class="sporty-auth-field">
-                <label for="create-slot">Свободен час</label>
                 <div class="sporty-auth-field">
                     <label for="create-slot">Свободен час</label>
-                    <select id="create-slot" asp-for="TimeSlotId" asp-items="ViewBag.TimeSlots">
+                    <select id="create-slot" asp-for="TimeSlotId" asp-items="ViewBag.TimeSlots" required>
                         <option value="">Избери свободен час</option>
                     </select>
                     <span asp-validation-for="TimeSlotId" class="text-danger"></span>
@@ -329,6 +333,7 @@
         }
 
         function selectLocation(useVenue) {
+            document.getElementById("location-mode").value = useVenue ? "venue" : "custom";
             venueFields.hidden = !useVenue;
             venueFields.disabled = !useVenue;
 
@@ -366,7 +371,7 @@
         venueButton.addEventListener("click", () => selectLocation(true));
         customButton.addEventListener("click", () => selectLocation(false));
 
-        // Groups on a venue are not available yet, so the form starts with "own location"
-        selectLocation(false);
+        
+        selectLocation(document.getElementById("location-mode").value === "venue");
     </script>
 }

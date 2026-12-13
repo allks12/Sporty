@@ -265,7 +265,10 @@ body {
 }
 
 .sporty-all-groups {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
     width: 100%;
     min-height: 48px;
     margin-top: 16px;
