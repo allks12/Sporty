@@ -48,6 +48,7 @@ public class OpenWeatherMapService : IWeatherService
         }
         catch (Exception ex)
         {
+            Console.WriteLine($"[Weather fallback] Error while forecast gathering: {ex.Message}");
             return WeatherResultUnavailable();
         }
     }
