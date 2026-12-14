@@ -313,6 +313,9 @@ namespace Sporty.Data.Migrations
                     b.Property<int?>("DistrictId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("EndAt")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<int>("MaxMembers")
                         .HasColumnType("integer");
 

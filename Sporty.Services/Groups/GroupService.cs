@@ -45,6 +45,12 @@ public class GroupService : IGroupService {
             return OperationResult<int>.Failure(ErrorCode.Validation, "Групата не може да започне в миналото.");
         }
 
+        if (input.TimeSlotId is null && input.EndTime is null)
+        {
+            return OperationResult<int>.Failure(
+                ErrorCode.Validation,
+                "Избери краен час.");
+        }
         var group = BuildGroup(organizerId, input);
 
         db.Groups.Add(group);
@@ -352,6 +358,9 @@ public class GroupService : IGroupService {
             DistrictId = input.DistrictId,
             CustomLocation = input.CustomLocation!.Trim(),
             StartAt = input.Date!.Value.ToDateTime(input.StartTime!.Value),
+            EndAt = input.EndTime is TimeOnly endTime
+    ? input.Date!.Value.ToDateTime(endTime)
+    : null,
             MinMembers = input.MinMembers,
             MaxMembers = input.MaxMembers!.Value,
             TimeSlotId = input.TimeSlotId,

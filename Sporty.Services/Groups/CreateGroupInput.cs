@@ -19,6 +19,7 @@ public class CreateGroupInput {
 
     [Required(ErrorMessage = "Избери начален час.")]
     public TimeOnly? StartTime {get; set;}
+    public TimeOnly? EndTime { get; set; }
 
     [Required(ErrorMessage = "Въведи минимален брой.")]
     [Range(2, 100)]
