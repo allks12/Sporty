@@ -12,7 +12,7 @@ public interface IGroupService {
     Task<OperationResult<ParticipantStatus?>> LeaveAsync(int groupId, string userId, CancellationToken cancellationToken = default);
     Task<List<Group>> ListByOrganizerAsync(string userId);
     Task<List<Group>> ListAllAsync();
-    Task<OperationResult<int>> DeleteAsync(int groupId, string userId, bool isAdmin);
+    Task<OperationResult<int>> DeleteAsync(int groupId, string userId, bool isAdmin, string? reason = null);
     Task<OperationResult<int>> CreateForTimeSlotAsync(
         string organizerId,
         int timeSlotId,
@@ -37,6 +37,12 @@ public class GroupService : IGroupService {
     public async Task<OperationResult<int>> CreateAsync(string organizerId, CreateGroupInput input) {
         if (input.MaxMembers < input.MinMembers) {
             return OperationResult<int>.Failure(ErrorCode.Validation, "Максималният брой не може да е по-малък от минималния.");
+        }
+
+        var now = GetCurrentBulgarianTime();
+        var startAt = input.Date!.Value.ToDateTime(input.StartTime!.Value);
+        if (startAt <= now) {
+            return OperationResult<int>.Failure(ErrorCode.Validation, "Групата не може да започне в миналото.");
         }
 
         var group = BuildGroup(organizerId, input);
@@ -205,7 +211,7 @@ public class GroupService : IGroupService {
         Query().ToListAsync();
 
     //The organizer can delete their own group; an admin can delete any group
-    public async Task<OperationResult<int>> DeleteAsync(int groupId, string userId, bool isAdmin) {
+    public async Task<OperationResult<int>> DeleteAsync(int groupId, string userId, bool isAdmin, string? reason = null) {
         var group = await db.Groups
             .Include(g => g.Members)
             .FirstOrDefaultAsync(g => g.GroupId == groupId);
@@ -233,7 +239,13 @@ public class GroupService : IGroupService {
 
         if(userIds.Count > 0)
         {
-            await notificationService.CreateForUsersAsync(userIds, "Групата е изтрита", $"Група #{group.GroupId} беше изтрита.");
+            var message = isAdmin && !string.IsNullOrWhiteSpace(reason)
+                ? $"Група #{group.GroupId} беше изтрита от администратор. Причина: {reason.Trim()}"
+                : $"Група #{group.GroupId} беше изтрита от организатора.";
+
+            await notificationService.CreateForUsersAsync(userIds, 
+                "Групата е изтрита",
+                message);
         }
         if(transaction is not null)
         {

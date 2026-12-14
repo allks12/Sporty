@@ -28,6 +28,10 @@
 {
     <div class="alert alert-success">@successMsg</div>
 }
+@if(TempData["Error"] is string errorMsg)
+{
+    <div class="alert alert-danger">@errorMsg</div>
+}
 
 <div class="admin-card p-3 mb-4">
     <form method="get" asp-area="Admin" asp-controller="Groups" asp-action="Index" class="row g-2 align-items-end">
@@ -134,6 +138,8 @@ else
                                           method="post" class="d-inline"
                                           onsubmit="return confirm('Сигурни ли сте, че искате да изтриете тази група?');">
                                         @Html.AntiForgeryToken()
+
+                                        <input type="text" name="reason" class="form-control form-control-sm d-inline-block w-auto me-2" placeholder="Причина за изтриване" maxlength="400" required />
                                         <button type="submit" class="btn btn-sm btn-outline-danger px-3">Изтрий</button>
                                     </form>
                                 </div>
