@@ -57,7 +57,9 @@ public class GroupsAndUsersTests : IClassFixture<SportyWebApplicationFactory> {
         var groupId = await CreateGroupAsync(owner, "Admin Park");
         var admin = await LoginAdminAsync();
 
-        var response = await admin.PostFormAsync("/Admin/Groups", $"/Admin/Groups/Delete/{groupId}", new());
+        var response = await admin.PostFormAsync("/Admin/Groups", $"/Admin/Groups/Delete/{groupId}", new(){
+            ["reason"] = "Test deletion by admin"
+        });
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.False(GroupExists(groupId));

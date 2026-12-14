@@ -148,9 +148,14 @@ public class GroupsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(int id, string? search = null, string? status = null)
+    public async Task<IActionResult> Delete(int id, string reason, string? search = null, string? status = null)
     {
-        var result = await _groupService.DeleteAsync(id, _userManager.GetUserId(User)!, isAdmin: true);
+        if(string.IsNullOrWhiteSpace(reason))
+        {
+            TempData["Error"] = "Моля, въведете причина за изтриването на групата.";
+            return RedirectToAction(nameof(Index), new { search, status });
+        }
+        var result = await _groupService.DeleteAsync(id, _userManager.GetUserId(User)!, isAdmin: true, reason: reason.Trim());
         if (!result.Succeeded)
         {
             return NotFound();
