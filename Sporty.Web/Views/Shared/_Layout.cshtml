@@ -66,7 +66,7 @@ if(User.Identity?.IsAuthenticated == true) {
                                 Известия
                                 
                                 @if(unreadNotificationCount > 0) {
-                                    <span class="badge rounded-pill bg-danger ms-1">@unreadNotificationCount></span>
+                                    <span class="badge rounded-pill bg-danger ms-1">@unreadNotificationCount</span>
                                 }
                             </a>
                         }
@@ -109,8 +109,8 @@ if(User.Identity?.IsAuthenticated == true) {
         </a>
 
         <a asp-area=""
-           asp-controller="Groups"
-           asp-action="Mine"
+           asp-controller="MyGroups"
+           asp-action="Index"
            class="sporty-mobile-nav-item">
             <img src="~/images/nav-groups.svg"
                  width="22" height="22" alt="" />
@@ -127,7 +127,7 @@ if(User.Identity?.IsAuthenticated == true) {
             Известия
             
             @if(unreadNotificationCount > 0) {
-                <span class="badge rounded-pill bg-danger ms-1">@unreadNotificationCount></span>
+                <span class="badge rounded-pill bg-danger ms-1">@unreadNotificationCount</span>
             }
             </span>
         </a>
