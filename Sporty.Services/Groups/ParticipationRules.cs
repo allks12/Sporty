@@ -11,7 +11,21 @@ public class ParticipationRules
         !maxMembers.HasValue || registeredCount < maxMembers.Value
             ? ParticipantStatus.Registered
             : ParticipantStatus.Waitlisted;
-    
+
+    public static int GetEvenGroupAdmissionCount(
+    int registeredCount, int maxMembers, int waitingCount)
+    {
+        int playersNeeded = registeredCount % 2 == 0 ? 2 : 1;
+        int freePlaces = maxMembers - registeredCount;
+
+        if (waitingCount >= playersNeeded && freePlaces >= playersNeeded)
+        {
+            return playersNeeded;
+        }
+
+        return 0;
+    }
+
     public static GroupMember? NextFromWaitlist(IEnumerable<GroupMember> members) =>
         members
             .Where(m => m.ParticipantStatus == ParticipantStatus.Waitlisted)

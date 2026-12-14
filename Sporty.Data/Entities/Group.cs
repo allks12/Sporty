@@ -15,6 +15,7 @@ public class Group {
     public DateTime? EndAt { get; set; }
     public int? MinMembers {get; set;}
     public int MaxMembers {get; set;}
+    public bool RequireEvenPlayerCount { get; set; }
     public GroupStatus Status {get; set;}
 
     public int? VenueId {get; set;}

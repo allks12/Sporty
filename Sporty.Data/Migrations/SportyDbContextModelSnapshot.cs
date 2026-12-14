@@ -325,6 +325,9 @@ namespace Sporty.Data.Migrations
                     b.Property<string>("OrganizerId")
                         .HasColumnType("text");
 
+                    b.Property<bool>("RequireEvenPlayerCount")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("SportId")
                         .HasColumnType("integer");
 

@@ -113,6 +113,7 @@ public class GroupsController : Controller
                     input.DistrictId,
                     input.MinMembers!.Value,
                     input.MaxMembers!.Value,
+                    input.RequireEvenPlayerCount,
                     cancellationToken)
                 : await _groupService.CreateAsync(
                     _userManager.GetUserId(User)!, input);

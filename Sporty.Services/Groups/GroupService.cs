@@ -20,6 +20,7 @@ public interface IGroupService {
         int? districtId,
         int minMembers,
         int maxMembers,
+        bool requireEvenPlayerCount,
         CancellationToken cancellationToken = default);
 }
 
@@ -95,6 +96,33 @@ public class GroupService : IGroupService {
         
         var registeredCount = group.Members.Count(m => m.ParticipantStatus == ParticipantStatus.Registered);
         var participantStatus = ParticipationRules.DecideStatus(registeredCount, group.MaxMembers);
+        var admittedUserIds = new List<string>();
+
+        if (group.RequireEvenPlayerCount)
+        {
+            participantStatus = ParticipantStatus.Waitlisted;
+
+            
+            var waitingCount = group.Members.Count(
+                m => m.ParticipantStatus == ParticipantStatus.Waitlisted) + 1;
+
+            var admissionCount = ParticipationRules.GetEvenGroupAdmissionCount(
+                registeredCount, group.MaxMembers, waitingCount);
+
+            for (var i = 0; i < admissionCount; i++)
+            {
+                var next = ParticipationRules.NextFromWaitlist(group.Members);
+                if (next is null)
+                {
+                    participantStatus = ParticipantStatus.Registered;
+                    admittedUserIds.Add(userId);
+                    break;
+                }
+
+                next.ParticipantStatus = ParticipantStatus.Registered;
+                admittedUserIds.Add(next.UserId);
+            }
+        }
 
         group.Members.Add(new GroupMember
         {
@@ -103,15 +131,25 @@ public class GroupService : IGroupService {
             ParticipantStatus = participantStatus
         });
 
-        if (participantStatus == ParticipantStatus.Registered
-            && registeredCount + 1 >= group.MaxMembers)
+        var registeredAfterJoin = group.Members.Count(
+            m => m.ParticipantStatus == ParticipantStatus.Registered);
+
+        if (registeredAfterJoin > registeredCount && registeredAfterJoin >= group.MaxMembers)
         {
             GroupStateMachine.TryTransition(group, GroupStatus.Full);
         }
 
         await db.SaveChangesAsync(cancellationToken);
 
-        if(participantStatus == ParticipantStatus.Registered && !string.IsNullOrWhiteSpace(group.OrganizerId))
+        if (admittedUserIds.Count > 0)
+        {
+            await notificationService.CreateForUsersAsync(
+                admittedUserIds,
+                "Участието ти е потвърдено",
+                $"Вече си сред участниците в група #{group.GroupId}.");
+        }
+
+        if (participantStatus == ParticipantStatus.Registered && !string.IsNullOrWhiteSpace(group.OrganizerId))
         {
             await notificationService.CreateForUsersAsync([group.OrganizerId], "Нов участник", $"Към група #{group.GroupId} се присъедини нов участник.");
         }
@@ -170,33 +208,68 @@ public class GroupService : IGroupService {
         db.GroupMembers.Remove(member);
 
         ParticipantStatus? promotedStatus = null;
-        GroupMember? nextWaitlisted = null;
+        var promotedUserIds = new List<string>();
 
         if (wasRegistered)
         {
-            nextWaitlisted = ParticipationRules.NextFromWaitlist(group.Members);
+            var registeredCount = group.Members.Count(
+                m => m.ParticipantStatus == ParticipantStatus.Registered);
+            var waitingCount = group.Members.Count(
+                m => m.ParticipantStatus == ParticipantStatus.Waitlisted);
 
-            if (nextWaitlisted is not null)
+            var admissionCount = group.RequireEvenPlayerCount
+                ? ParticipationRules.GetEvenGroupAdmissionCount(
+                    registeredCount, group.MaxMembers, waitingCount)
+                : Math.Min(1, waitingCount);
+
+            for (var i = 0; i < admissionCount; i++)
             {
-                nextWaitlisted.ParticipantStatus = ParticipantStatus.Registered;
+                var next = ParticipationRules.NextFromWaitlist(group.Members);
+                if (next is null) break;
+
+                next.ParticipantStatus = ParticipantStatus.Registered;
+                promotedUserIds.Add(next.UserId);
                 promotedStatus = ParticipantStatus.Registered;
             }
-            else if (group.Status == GroupStatus.Full)
+
+            var registeredAfterLeave = registeredCount + promotedUserIds.Count;
+
+            if (group.Status == GroupStatus.Full && registeredAfterLeave < group.MaxMembers)
             {
                 GroupStateMachine.TryTransition(group, GroupStatus.Open);
+            }
+            else if (group.Status == GroupStatus.Open && registeredAfterLeave == group.MaxMembers)
+            {
+                GroupStateMachine.TryTransition(group, GroupStatus.Full);
             }
         }
 
         await db.SaveChangesAsync(cancellationToken);
 
-        if(wasRegistered && !string.IsNullOrWhiteSpace(group.OrganizerId))
+        if (wasRegistered && !string.IsNullOrWhiteSpace(group.OrganizerId))
         {
-            await notificationService.CreateForUsersAsync([group.OrganizerId], "Участник напусна", $"В група #{group.GroupId} един участник напусна.");
+            var registeredCount = group.Members.Count(
+                m => m.ParticipantStatus == ParticipantStatus.Registered);
+
+            var message = $"Участник напусна група #{group.GroupId}.";
+
+            if (group.RequireEvenPlayerCount
+             && registeredCount % 2 == 1
+             && !group.Members.Any(m => m.ParticipantStatus == ParticipantStatus.Waitlisted))
+            {
+                message += $" Брой записани: {registeredCount}. Няма чакащи. За два равни отбора е нужен още един играч.";
+            }
+
+            await notificationService.CreateForUsersAsync(
+                [group.OrganizerId], "Участник напусна", message);
         }
 
-        if(nextWaitlisted is not null)
+        if (promotedUserIds.Count > 0)
         {
-            await notificationService.CreateForUsersAsync([nextWaitlisted.UserId], "Освободи се място", $"Ти си преместен от списъка с чакащи в група #{group.GroupId}.");
+            await notificationService.CreateForUsersAsync(
+                promotedUserIds,
+                "Освободи се място",
+                $"Ти си преместен от списъка с чакащи в група #{group.GroupId}.");
         }
 
         await transaction.CommitAsync(cancellationToken);
@@ -266,7 +339,8 @@ public class GroupService : IGroupService {
         int sportId, 
         int? districtId, 
         int minMembers,
-        int maxMembers, 
+        int maxMembers,
+        bool requireEvenPlayerCount,
         CancellationToken cancellationToken = default)
     {
         if (maxMembers < minMembers)
@@ -363,6 +437,7 @@ public class GroupService : IGroupService {
     : null,
             MinMembers = input.MinMembers,
             MaxMembers = input.MaxMembers!.Value,
+            RequireEvenPlayerCount = input.RequireEvenPlayerCount,
             TimeSlotId = input.TimeSlotId,
             Status = GroupStatus.Open
         };
