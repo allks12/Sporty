@@ -3,9 +3,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Sporty.Data.Identity;
 using Sporty.Services.Identity;
-using Sporty.Tests.Infrastructure;
+using Sporty.IntegrationTests.Infrastructure;
 
-namespace Sporty.Tests.Web;
+namespace Sporty.IntegrationTests.Web;
 
 public class AccountAndAdminTests : IClassFixture<SportyWebApplicationFactory> {
     private const string Password = "Passw0rd!";
@@ -16,37 +16,7 @@ public class AccountAndAdminTests : IClassFixture<SportyWebApplicationFactory> {
         this.factory = factory;
     }
 
-    [Fact]
-    public async Task Guest_OpeningAdminArea_IsRedirectedToLogin() {
-        var client = factory.CreateClientWithoutRedirects();
-
-        var response = await client.GetAsync("/Admin");
-
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/Identity/Account/Login", response.Headers.Location!.AbsolutePath);
-        Assert.Contains("ReturnUrl=%2FAdmin", response.Headers.Location.Query);
-    }
-
-    [Fact]
-    public async Task User_OpeningAdminArea_GetsForbidden() {
-        var client = factory.CreateClientWithoutRedirects();
-        await client.RegisterAsync("Ivan Petrov", "user-forbidden@sporty.test", Password);
-
-        var response = await client.GetAsync("/Admin");
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task Admin_OpeningAdminArea_GetsThePage() {
-        var client = factory.CreateClientWithoutRedirects();
-        var login = await client.LoginAsync(SportyWebApplicationFactory.AdminEmail, SportyWebApplicationFactory.AdminPassword);
-        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
-
-        var response = await client.GetAsync("/Admin");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
+    //Access to the admin pages (guest, user, admin) is in GroupsAndUsersTests
 
     [Fact]
     public async Task Register_CreatesUserWithUserRole() {
