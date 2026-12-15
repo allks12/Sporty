@@ -39,6 +39,12 @@ public class GroupService : IGroupService {
         if (input.MaxMembers < input.MinMembers) {
             return OperationResult<int>.Failure(ErrorCode.Validation, "Максималният брой не може да е по-малък от минималния.");
         }
+        if (input.TimeSlotId is null && input.EndTime is null)
+        {
+            return OperationResult<int>.Failure(
+                ErrorCode.Validation,
+                "Избери краен час.");
+        }
 
         var now = GetCurrentBulgarianTime();
         var startAt = input.Date!.Value.ToDateTime(input.StartTime!.Value);
@@ -46,12 +52,6 @@ public class GroupService : IGroupService {
             return OperationResult<int>.Failure(ErrorCode.Validation, "Групата не може да започне в миналото.");
         }
 
-        if (input.TimeSlotId is null && input.EndTime is null)
-        {
-            return OperationResult<int>.Failure(
-                ErrorCode.Validation,
-                "Избери краен час.");
-        }
         var group = BuildGroup(organizerId, input);
 
         db.Groups.Add(group);
@@ -407,6 +407,7 @@ public class GroupService : IGroupService {
             StartTime = TimeOnly.FromDateTime(slotStart),
             MinMembers = minMembers,
             MaxMembers = maxMembers,
+            RequireEvenPlayerCount = requireEvenPlayerCount,
             TimeSlotId = slot.TimeSlotId
         };
 

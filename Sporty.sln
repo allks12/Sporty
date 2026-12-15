@@ -1,5 +1,8 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.11.12328.437 stable
+MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sporty.Web", "Sporty.Web\Sporty.Web.csproj", "{F2DEDC19-2871-42C4-8479-CA44C4BCF5AE}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sporty.Data", "Sporty.Data\Sporty.Data.csproj", "{C77D0739-4A0A-4787-B427-1071CEE954B3}"
@@ -85,6 +88,9 @@ Global
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {8E6DA437-03B8-41B0-8ACF-79DCAE747E74}
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{FDA9B876-0EFB-462F-83B6-02C5123E52A3} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
