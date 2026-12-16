@@ -12,10 +12,13 @@ public class ParticipationRules
             ? ParticipantStatus.Registered
             : ParticipantStatus.Waitlisted;
     
-    public static GroupMember? NextFromWaitlist(IEnumerable<GroupMember> members) =>
+    public static GroupMember? NextFromWaitlist(
+        IEnumerable<GroupMember> members,
+        IReadOnlyDictionary<string, int>? activityCounts = null) =>
         members
             .Where(m => m.ParticipantStatus == ParticipantStatus.Waitlisted)
-            .OrderBy(m => m.JoinedAt)
+            .OrderByDescending(m => activityCounts is not null && activityCounts.TryGetValue(m.UserId, out var count) ? count : 0)
+            .ThenBy(m => m.JoinedAt)
             .ThenBy(m => m.GroupMemberId)
             .FirstOrDefault();
 }

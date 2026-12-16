@@ -168,7 +168,24 @@ public class GroupService : IGroupService {
 
         if (wasRegistered)
         {
-            nextWaitlisted = ParticipationRules.NextFromWaitlist(group.Members);
+            var waitlistedUserIds = group.Members
+                .Where(m => m.ParticipantStatus == ParticipantStatus.Waitlisted)
+                .Select(m => m.UserId)
+                .Distinct()
+                .ToList();
+
+            var activityCounts = waitlistedUserIds.Count == 0
+                ? new Dictionary<string, int>()
+                : await db.GroupMembers
+                    .AsNoTracking()
+                    .Where(m => waitlistedUserIds.Contains(m.UserId)
+                                && m.GroupId != groupId
+                                && m.ParticipantStatus == ParticipantStatus.Registered)
+                    .GroupBy(m => m.UserId)
+                    .Select(g => new { UserId = g.Key, Count = g.Count() })
+                    .ToDictionaryAsync(x => x.UserId, x => x.Count, cancellationToken);
+
+            nextWaitlisted = ParticipationRules.NextFromWaitlist(group.Members, activityCounts);
 
             if (nextWaitlisted is not null)
             {
