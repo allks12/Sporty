@@ -1,6 +1,8 @@
 ﻿@model Sporty.Services.Groups.CreateGroupInput
 @{
     ViewData["Title"] = "Създай група";
+    var useVenue = Context.Request.HasFormContentType
+        && (await Context.Request.ReadFormAsync())["LocationMode"] == "venue";
 }
 
 <section class="sporty-create">
@@ -10,8 +12,11 @@
         Покани хора за следващата игра.
     </p>
 
-    <form class="sporty-create-form" asp-action="Create" method="post">
-        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+   <form class="sporty-create-form" asp-action="Create" method="post">
+    <input type="hidden" id="location-mode" name="LocationMode"
+           value="@(useVenue ? "venue" : "custom")" />
+
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
 
         <fieldset class="sporty-create-location-choice">
             <legend>Избери място</legend>
@@ -61,13 +66,13 @@
             </div>
 
             <div class="sporty-auth-field">
-                <label for="create-slot">Свободен час</label>
-                <select id="create-slot" name="TimeSlotId">
-                    <option value="">Избери свободен час</option>
-                    <option value="1">
-                        24 окт. • 18:30–20:00
-                    </option>
-                </select>
+                <div class="sporty-auth-field">
+                    <label for="create-slot">Свободен час</label>
+                    <select id="create-slot" asp-for="TimeSlotId" asp-items="ViewBag.TimeSlots" required>
+                        <option value="">Избери свободен час</option>
+                    </select>
+                    <span asp-validation-for="TimeSlotId" class="text-danger"></span>
+                </div>
             </div>
 
             <div class="sporty-auth-field">
@@ -91,6 +96,21 @@
                           rows="2"
                           placeholder="София, Южен парк • Баскетболно игрище"></textarea>
                 <span asp-validation-for="CustomLocation" class="text-danger"></span>
+            </div>
+            
+            <div class="sporty-auth-field">
+                <div class="sporty-create-map-header">
+                    <label class="mb-0">Карта (София)</label>
+                    <button type="button"
+                            id="pin-address-btn"
+                            class="btn btn-sm btn-outline-success">
+                        Постави пин по адреса
+                    </button>
+                </div>
+                <div id="custom-location-map" class="sporty-create-map"></div>
+                <small id="custom-map-status" class="text-muted">
+                    Картата е върху София. Напиши адрес и натисни Enter или цъкни на картата.
+                </small>
             </div>
 
             <div class="sporty-auth-field">
@@ -164,30 +184,194 @@
     </form>
 </section>
 @section Scripts {
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            crossorigin=""></script>
     <script>
         const venueButton = document.getElementById("choose-venue");
         const customButton = document.getElementById("choose-custom");
         const venueFields = document.getElementById("venue-fields");
         const customFields = document.getElementById("custom-fields");
 
+        const SOFIA_COORDS = [42.6977, 23.3219];
+        const SOFIA_ZOOM = 13;
+
+        const addressInput = document.getElementById("create-address");
+        const pinAddressBtn = document.getElementById("pin-address-btn");
+        const mapStatus = document.getElementById("custom-map-status");
+
+        let map = null;
+        let marker = null;
+
+        function refreshMapSize() {
+            if (!map) return;
+            setTimeout(() => map.invalidateSize(), 60);
+        }
+
+        function clearCustomMarker() {
+            if (marker && map) {
+                map.removeLayer(marker);
+                marker = null;
+            }
+            if (mapStatus) {
+                mapStatus.textContent = "Картата е върху София. Напиши адрес и натисни Enter или цъкни на картата.";
+            }
+        }
+
+        function setMarkerAt(lat, lon, statusText) {
+            if (!map) return;
+
+            const latNum = Number(lat);
+            const lonNum = Number(lon);
+            if (Number.isNaN(latNum) || Number.isNaN(lonNum)) return;
+
+            if (!marker) {
+                marker = L.marker([latNum, lonNum], { draggable: true }).addTo(map);
+                marker.on("dragend", async () => {
+                    const pos = marker.getLatLng();
+                    await fillAddressFromCoords(pos.lat, pos.lng);
+                });
+            } else {
+                marker.setLatLng([latNum, lonNum]);
+            }
+
+            map.setView([latNum, lonNum], Math.max(map.getZoom(), 15));
+
+            if (statusText && mapStatus) {
+                mapStatus.textContent = statusText;
+            }
+        }
+
+        async function fillAddressFromCoords(lat, lon) {
+            const fallbackText = `${Number(lat).toFixed(5)}, ${Number(lon).toFixed(5)}`;
+            if (mapStatus) {
+                mapStatus.textContent = "Определяне на адрес от точката...";
+            }
+
+            try {
+                const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`;
+                const response = await fetch(url, { headers: { "Accept": "application/json" } });
+                if (!response.ok) throw new Error("Reverse error");
+
+                const data = await response.json();
+                const resolvedAddress = data?.display_name || fallbackText;
+
+                if (addressInput) {
+                    addressInput.value = resolvedAddress;
+                    addressInput.dispatchEvent(new Event("input", { bubbles: true }));
+                }
+                setMarkerAt(lat, lon, `Избран адрес: ${resolvedAddress}`);
+            } catch {
+                if (addressInput) {
+                    addressInput.value = fallbackText;
+                    addressInput.dispatchEvent(new Event("input", { bubbles: true }));
+                }
+                setMarkerAt(lat, lon, `Пин на координати: ${fallbackText} (можеш да редактираш адреса ръчно)`);
+            }
+        }
+
+        async function pinFromAddress(rawAddress) {
+            const text = (rawAddress || "").trim();
+            if (!text) return;
+
+            if (mapStatus) {
+                mapStatus.textContent = "Търсене на адреса в София...";
+            }
+
+            try {
+                const url = `/Groups/GeocodeAddress?query=${encodeURIComponent(text)}`;
+                const response = await fetch(url, {
+                    headers: { "Accept": "application/json" }
+                });
+
+                if (!response.ok) {
+                    throw new Error("Geocoding endpoint error");
+                }
+
+                const result = await response.json();
+                if (result && result.found) {
+                    setMarkerAt(
+                        result.latitude,
+                        result.longitude,
+                        `Поставен пин за: ${text}`
+                    );
+                } else if (mapStatus) {
+                    mapStatus.textContent = "Не намерихме съвпадение за този адрес — цъкни на картата или остави ръчния текст.";
+                }
+            } catch {
+                if (mapStatus) {
+                    mapStatus.textContent = "Търсенето по адрес е временно недостъпно — можеш да цъкнеш на картата или да въведеш адреса ръчно.";
+                }
+            }
+        }
+
+        function initMapIfNeeded() {
+            const mapContainer = document.getElementById("custom-location-map");
+            if (!mapContainer || typeof L === "undefined") {
+                if (mapStatus) {
+                    mapStatus.textContent = "Картата не се зареди — въведи адреса ръчно.";
+                }
+                return;
+            }
+
+            if (!map) {
+                map = L.map("custom-location-map").setView(SOFIA_COORDS, SOFIA_ZOOM);
+                L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                    maxZoom: 19,
+                    attribution: "© OpenStreetMap contributors"
+                }).addTo(map);
+
+                map.on("click", async (event) => {
+                    setMarkerAt(event.latlng.lat, event.latlng.lng, null);
+                    await fillAddressFromCoords(event.latlng.lat, event.latlng.lng);
+                });
+            }
+
+            refreshMapSize();
+        }
+
         function selectLocation(useVenue) {
+            document.getElementById("location-mode").value = useVenue ? "venue" : "custom";
             venueFields.hidden = !useVenue;
             venueFields.disabled = !useVenue;
 
             customFields.hidden = useVenue;
             customFields.disabled = useVenue;
 
+            if (!useVenue) {
+                document.getElementById("create-slot").value = "";
+            }
+
             venueButton.classList.toggle("is-active", useVenue);
             customButton.classList.toggle("is-active", !useVenue);
 
             venueButton.setAttribute("aria-pressed", String(useVenue));
             customButton.setAttribute("aria-pressed", String(!useVenue));
+
+            if (useVenue) {
+                clearCustomMarker();
+            } else {
+                initMapIfNeeded();
+            }
         }
+
+        addressInput?.addEventListener("keydown", async (event) => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                await pinFromAddress(addressInput.value);
+            }
+        });
+
+        pinAddressBtn?.addEventListener("click", async () => {
+            await pinFromAddress(addressInput?.value || "");
+        });
 
         venueButton.addEventListener("click", () => selectLocation(true));
         customButton.addEventListener("click", () => selectLocation(false));
 
-        // Groups on a venue are not available yet, so the form starts with "own location"
-        selectLocation(false);
+        
+        selectLocation(document.getElementById("location-mode").value === "venue");
     </script>
 }

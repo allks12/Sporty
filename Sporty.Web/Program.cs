@@ -5,6 +5,7 @@ using Sporty.Data.Identity;
 using Sporty.Services.Identity;
 using Sporty.Web.Weather;
 using Sporty.Services.Groups;
+using Sporty.Services.Notifications;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -49,11 +50,14 @@ builder.Services.ConfigureApplicationCookie(options => {
 });
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IGroupCheckService, GroupCheckService>();
+builder.Services.AddHostedService<GroupCheckWorker>();
 builder.Services.AddScoped<IGroupSearchService, GroupSearchService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IdentitySeeder>();
 builder.Services.AddHttpClient();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 
 var app = builder.Build();
 
