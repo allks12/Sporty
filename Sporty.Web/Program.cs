@@ -53,6 +53,7 @@ builder.Services.AddScoped<IGroupSearchService, GroupSearchService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IdentitySeeder>();
+builder.Services.AddHttpClient();
 
 var app = builder.Build();
 
