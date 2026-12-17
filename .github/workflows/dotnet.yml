@@ -6,7 +6,8 @@ on:
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is 26.04 now and Playwright 1.52 cannot install Chromium there
+    runs-on: ubuntu-24.04
 
     steps:
     - uses: actions/checkout@v4
