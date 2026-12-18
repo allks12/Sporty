@@ -20,6 +20,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
+using Sporty.Data.Contexts;
+using Sporty.Data.Entities;
 
 namespace Sporty.Web.Areas.Identity.Pages.Account
 {
@@ -32,6 +34,7 @@ namespace Sporty.Web.Areas.Identity.Pages.Account
         private readonly ILogger<RegisterModel> _logger;
         private readonly IEmailSender _emailSender;
         private readonly TimeProvider _timeProvider;
+        private readonly SportyDbContext _context;
 
         public RegisterModel(
             UserManager<ApplicationUser> userManager,
@@ -39,7 +42,8 @@ namespace Sporty.Web.Areas.Identity.Pages.Account
             SignInManager<ApplicationUser> signInManager,
             ILogger<RegisterModel> logger,
             IEmailSender emailSender,
-            TimeProvider timeProvider)
+            TimeProvider timeProvider,
+            SportyDbContext context)
         {
             _userManager = userManager;
             _userStore = userStore;
@@ -48,6 +52,7 @@ namespace Sporty.Web.Areas.Identity.Pages.Account
             _logger = logger;
             _emailSender = emailSender;
             _timeProvider = timeProvider;
+            _context = context;
         }
 
         /// <summary>
@@ -107,19 +112,54 @@ namespace Sporty.Web.Areas.Identity.Pages.Account
             [Display(Name = "Confirm password")]
             [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
             public string ConfirmPassword { get; set; }
+
+            public List<ContactInputModel> Contacts { get; set; } = new()
+            {
+                new ContactInputModel()
+            };
         }
 
+        public class ContactInputModel
+        {
+            [StringLength(50)]
+            public string ContactType { get; set; } = string.Empty;
+
+            [StringLength(200)]
+            public string ContactValue { get; set; } = string.Empty;
+        }
 
         public async Task OnGetAsync(string returnUrl = null)
         {
             ReturnUrl = returnUrl;
             ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
+            Input = new InputModel();
         }
 
         public async Task<IActionResult> OnPostAsync(string returnUrl = null)
         {
             returnUrl ??= Url.Content("~/");
             ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
+            
+            var contacts = Input.Contacts?
+                .Where(c => !string.IsNullOrWhiteSpace(c.ContactType) && !string.IsNullOrWhiteSpace(c.ContactValue))
+                .ToList() ?? new List<ContactInputModel>();
+
+            if(contacts.Count == 0)
+            {
+                ModelState.AddModelError(string.Empty, "Добави поне един контакт.");
+            }
+            foreach(var contact in Input.Contacts ?? new List<ContactInputModel>())
+            {
+                bool hasType = !string.IsNullOrWhiteSpace(contact.ContactType);
+                bool hasValue = !string.IsNullOrWhiteSpace(contact.ContactValue);
+
+                if(hasType != hasValue)
+                {
+                    ModelState.AddModelError(string.Empty, "Попълни и тип и стойност за всеки контакт.");
+                    break;
+                }
+            }
+
             if (ModelState.IsValid)
             {
                 var user = CreateUser();
@@ -133,6 +173,18 @@ namespace Sporty.Web.Areas.Identity.Pages.Account
                 if (result.Succeeded)
                 {
                     _logger.LogInformation("User created a new account with password.");
+
+                    foreach(var contact in contacts)
+                    {
+                        var userContact = new UserContact
+                        {
+                            UserId = user.Id,
+                            ContactType = contact.ContactType.Trim(),
+                            ContactValue = contact.ContactValue.Trim()
+                        };
+                        _context.UserContacts.Add(userContact);
+                    }
+                    await _context.SaveChangesAsync();
 
                     await _userManager.AddToRoleAsync(user, AppRoles.User);
 
@@ -164,6 +216,8 @@ namespace Sporty.Web.Areas.Identity.Pages.Account
                 }
             }
 
+            Input ??= new InputModel();
+            Input.Contacts??= new List<ContactInputModel>();
             // If we got this far, something failed, redisplay form
             return Page();
         }

@@ -599,6 +599,35 @@ namespace Sporty.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Sporty.Data.Entities.UserContact", b =>
+                {
+                    b.Property<int>("UserContactId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("UserContactId"));
+
+                    b.Property<string>("ContactType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ContactValue")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("UserContactId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserContacts");
+                });
+
             modelBuilder.Entity("Sporty.Data.Entities.Venue", b =>
                 {
                     b.Property<int>("VenueId")
@@ -890,6 +919,17 @@ namespace Sporty.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Venue");
+                });
+
+            modelBuilder.Entity("Sporty.Data.Entities.UserContact", b =>
+                {
+                    b.HasOne("Sporty.Data.Identity.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Sporty.Data.Entities.Venue", b =>

@@ -1,5 +1,89 @@
-﻿@{
+﻿@model IEnumerable<Sporty.Data.Entities.Group>
+@using Sporty.Data.Entities
+@using System.Globalization
+
+@{
     ViewData["Title"] = "Моите групи";
+
+    var groups = Model.ToList();
+    var currentUserId = (string)ViewBag.CurrentUserId;
+    var bgCulture = CultureInfo.GetCultureInfo("bg-BG");
+
+    bool IsHistory(Group group) =>
+        group.Status is GroupStatus.Completed or GroupStatus.Cancelled;
+
+    string GetStatusLabel(GroupStatus status) => status switch
+    {
+        GroupStatus.Open => "Отворена",
+        GroupStatus.Full => "Пълна",
+        GroupStatus.Confirmed => "Потвърдена",
+        GroupStatus.Cancelled => "Отменена",
+        GroupStatus.Completed => "Приключила",
+        _ => "Неизвестен статус"
+    };
+
+    string GetCardClass(GroupStatus status) => status switch
+    {
+        GroupStatus.Confirmed => "sporty-game-card-confirmed",
+        GroupStatus.Full => "sporty-game-card-full",
+        GroupStatus.Completed or GroupStatus.Cancelled => "sporty-game-card-completed",
+        _ => ""
+    };
+
+    string? GetSportIcon(string sportName)
+    {
+        var name = sportName.ToLowerInvariant();
+
+        if (name.Contains("футбол") || name.Contains("football"))
+            return "~/images/sport-football.svg";
+
+        if (name.Contains("баскетбол") || name.Contains("basketball"))
+            return "~/images/sport-basketball.svg";
+
+        if (name.Contains("волейбол") || name.Contains("volleyball"))
+            return "~/images/sport-volleyball.svg";
+
+        return null;
+    }
+
+    int GetRegisteredCount(Group group) =>
+        group.Members.Count(m => m.ParticipantStatus == ParticipantStatus.Registered);
+
+    string GetLocation(Group group)
+    {
+        var venue = group.TimeSlot?.Venue ?? group.Venue;
+
+        return group.CustomLocation
+            ?? venue?.Address
+            ?? "Мястото не е посочено";
+    }
+
+    string GetDistrict(Group group) =>
+        group.District?.DistrictName ?? "";
+
+    var organizedGroups = groups
+        .Where(g => g.OrganizerId == currentUserId && !IsHistory(g))
+        .ToList();
+
+    var joinedGroups = groups
+        .Where(g => g.OrganizerId != currentUserId
+            && !IsHistory(g)
+            && g.Members.Any(m =>
+                m.UserId == currentUserId
+                && m.ParticipantStatus == ParticipantStatus.Registered))
+        .ToList();
+
+    var waitingGroups = groups
+        .Where(g => g.OrganizerId != currentUserId
+            && !IsHistory(g)
+            && g.Members.Any(m =>
+                m.UserId == currentUserId
+                && m.ParticipantStatus == ParticipantStatus.Waitlisted))
+        .ToList();
+
+    var historyGroups = groups
+        .Where(g => IsHistory(g))
+        .ToList();
 }
 
 <section class="sporty-my-groups">
@@ -16,190 +100,340 @@
         Създай група
     </a>
 
+    @* Организирам *@
     <section class="sporty-my-groups-section"
              aria-labelledby="organized-heading">
         <h2 id="organized-heading">Организирам</h2>
 
         <div class="sporty-games-grid" id="organized-groups">
-            <article class="sporty-game-card">
-                <div class="sporty-game-card-header">
-                    <span class="sporty-game-category">
-                        <img src="~/images/sport-football.svg"
-                             width="28" height="28" alt="" />
-                        ФУТБОЛ
-                    </span>
+            @if (!organizedGroups.Any())
+            {
+                <p>Все още не организираш групи.</p>
+            }
+            else
+            {
+                @foreach (var group in organizedGroups)
+                {
+                    var registeredCount = GetRegisteredCount(group);
+                    var maxMembers = Math.Max(group.MaxMembers, 1);
+                    var startAt = group.TimeSlot?.StartAt ?? group.StartAt;
+                    var timeText = group.TimeSlot is not null
+                        ? $"{group.TimeSlot.StartAt:HH:mm}–{group.TimeSlot.EndAt:HH:mm}"
+                        : startAt.ToString("HH:mm");
 
-                    <span class="sporty-game-status">Отворена</span>
-                </div>
+                    var sportIcon = GetSportIcon(group.Sport.SportName);
+                    var district = GetDistrict(group);
 
-                <h3>Вечерен мач в Младост</h3>
+                    <article class="sporty-game-card @GetCardClass(group.Status)">
+                        <div class="sporty-game-card-header">
+                            <span class="sporty-game-category">
+                                @if (sportIcon is not null)
+                                {
+                                    <img src="@sportIcon"
+                                         width="28" height="28" alt="" />
+                                }
+                                @group.Sport.SportName.ToUpperInvariant()
+                            </span>
 
-                <p>24 окт. • 18:30–20:00</p>
+                            <span class="sporty-game-status">
+                                @GetStatusLabel(group.Status)
+                            </span>
+                        </div>
 
-                <p class="sporty-game-location">
-                    Спортна база Младост • София
-                </p>
+                        <h3>@group.Sport.SportName</h3>
 
-                <p class="sporty-game-limits">
-                    Минимум 8 • Максимум 12
-                </p>
+                        <p>
+                            @startAt.ToString("dd MMM", bgCulture)
+                            • @timeText
+                        </p>
 
-                <progress class="sporty-game-progress"
-                          value="8"
-                          max="12"
-                          aria-label="8 от 12 участници">
-                </progress>
+                        <p class="sporty-game-location">
+                            @GetLocation(group)@if (!string.IsNullOrWhiteSpace(district))
+                            {
+                                <text> • @district</text>
+                            }
+                        </p>
 
-                <div class="sporty-game-card-footer">
-                    <span>8 от 12 участници</span>
+                        <p class="sporty-game-limits">
+                            Минимум @(group.MinMembers?.ToString() ?? "—")
+                            • Максимум @group.MaxMembers
+                        </p>
 
-                    <button type="button"
-                            class="sporty-game-details"
-                            disabled>
-                        Виж групата →
-                    </button>
-                </div>
-            </article>
+                        <progress class="sporty-game-progress"
+                                  value="@Math.Min(registeredCount, maxMembers)"
+                                  max="@maxMembers"
+                                  aria-label="@registeredCount от @group.MaxMembers участници">
+                        </progress>
+
+                        <div class="sporty-game-card-footer">
+                            <span>@registeredCount от @group.MaxMembers участници</span>
+
+                            <a asp-area=""
+                               asp-controller="Groups"
+                               asp-action="Details"
+                               asp-route-id="@group.GroupId"
+                               class="sporty-game-details">
+                                Виж групата →
+                            </a>
+                        </div>
+                    </article>
+                }
+            }
         </div>
     </section>
 
+    @* Участвам *@
     <section class="sporty-my-groups-section"
              aria-labelledby="joined-heading">
         <h2 id="joined-heading">Участвам</h2>
 
         <div class="sporty-games-grid" id="joined-groups">
-            <article class="sporty-game-card sporty-game-card-confirmed">
-                <div class="sporty-game-card-header">
-                    <span class="sporty-game-category">
-                        <img src="~/images/sport-basketball.svg"
-                             width="28" height="28" alt="" />
-                        БАСКЕТБОЛ
-                    </span>
+            @if (!joinedGroups.Any())
+            {
+                <p>Все още не участваш в други групи.</p>
+            }
+            else
+            {
+                @foreach (var group in joinedGroups)
+                {
+                    var registeredCount = GetRegisteredCount(group);
+                    var maxMembers = Math.Max(group.MaxMembers, 1);
+                    var startAt = group.TimeSlot?.StartAt ?? group.StartAt;
+                    var timeText = group.TimeSlot is not null
+                        ? $"{group.TimeSlot.StartAt:HH:mm}–{group.TimeSlot.EndAt:HH:mm}"
+                        : startAt.ToString("HH:mm");
 
-                    <span class="sporty-game-status">Потвърдена</span>
-                </div>
+                    var sportIcon = GetSportIcon(group.Sport.SportName);
+                    var district = GetDistrict(group);
 
-                <h3>Баскетбол след работа</h3>
+                    <article class="sporty-game-card @GetCardClass(group.Status)">
+                        <div class="sporty-game-card-header">
+                            <span class="sporty-game-category">
+                                @if (sportIcon is not null)
+                                {
+                                    <img src="@sportIcon"
+                                         width="28" height="28" alt="" />
+                                }
+                                @group.Sport.SportName.ToUpperInvariant()
+                            </span>
 
-                <p>24 окт. • 19:00–20:00</p>
+                            <span class="sporty-game-status">
+                                @GetStatusLabel(group.Status)
+                            </span>
+                        </div>
 
-                <p class="sporty-game-location">
-                    Южен парк • София
-                </p>
+                        <h3>@group.Sport.SportName</h3>
 
-                <p class="sporty-game-limits">
-                    Минимум 6 • Максимум 10
-                </p>
+                        <p>
+                            @startAt.ToString("dd MMM", bgCulture)
+                            • @timeText
+                        </p>
 
-                <progress class="sporty-game-progress"
-                          value="10"
-                          max="10"
-                          aria-label="10 от 10 участници">
-                </progress>
+                        <p class="sporty-game-location">
+                            @GetLocation(group)@if (!string.IsNullOrWhiteSpace(district))
+                            {
+                                <text> • @district</text>
+                            }
+                        </p>
 
-                <div class="sporty-game-card-footer">
-                    <span>10 от 10 участници</span>
+                        <p class="sporty-game-limits">
+                            Минимум @(group.MinMembers?.ToString() ?? "—")
+                            • Максимум @group.MaxMembers
+                        </p>
 
-                    <button type="button"
-                            class="sporty-game-details"
-                            disabled>
-                        Виж групата →
-                    </button>
-                </div>
-            </article>
+                        <progress class="sporty-game-progress"
+                                  value="@Math.Min(registeredCount, maxMembers)"
+                                  max="@maxMembers"
+                                  aria-label="@registeredCount от @group.MaxMembers участници">
+                        </progress>
+
+                        <div class="sporty-game-card-footer">
+                            <span>@registeredCount от @group.MaxMembers участници</span>
+
+                            <a asp-area=""
+                               asp-controller="Groups"
+                               asp-action="Details"
+                               asp-route-id="@group.GroupId"
+                               class="sporty-game-details">
+                                Виж групата →
+                            </a>
+                        </div>
+                    </article>
+                }
+            }
         </div>
     </section>
 
+    @* В чакащия списък *@
     <section class="sporty-my-groups-section"
              aria-labelledby="waiting-heading">
         <h2 id="waiting-heading">В чакащия списък</h2>
 
         <div class="sporty-games-grid" id="waiting-groups">
-            <article class="sporty-game-card sporty-game-card-full">
-                <div class="sporty-game-card-header">
-                    <span class="sporty-game-category">
-                        <img src="~/images/sport-volleyball.svg"
-                             width="28" height="28" alt="" />
-                        ВОЛЕЙБОЛ
-                    </span>
-                    <span class="sporty-game-status">Пълна</span>
-                </div>
+            @if (!waitingGroups.Any())
+            {
+                <p>Нямаш групи, в които чакаш свободно място.</p>
+            }
+            else
+            {
+                @foreach (var group in waitingGroups)
+                {
+                    var registeredCount = GetRegisteredCount(group);
+                    var maxMembers = Math.Max(group.MaxMembers, 1);
+                    var startAt = group.TimeSlot?.StartAt ?? group.StartAt;
+                    var timeText = group.TimeSlot is not null
+                        ? $"{group.TimeSlot.StartAt:HH:mm}–{group.TimeSlot.EndAt:HH:mm}"
+                        : startAt.ToString("HH:mm");
 
-                <h3>Волейбол в неделя</h3>
+                    var sportIcon = GetSportIcon(group.Sport.SportName);
+                    var district = GetDistrict(group);
 
-                <p>25 окт. • 10:00–11:30</p>
+                    var waitingMembers = group.Members
+                        .Where(m => m.ParticipantStatus == ParticipantStatus.Waitlisted)
+                        .OrderBy(m => m.JoinedAt)
+                        .ThenBy(m => m.GroupMemberId)
+                        .ToList();
 
-                <p class="sporty-game-location">
-                    Зала Триадица • София
-                </p>
+                    var waitingPosition = waitingMembers.FindIndex(
+                        m => m.UserId == currentUserId) + 1;
 
-                <p class="sporty-game-limits">
-                    Минимум 8 • Максимум 12
-                </p>
+                    <article class="sporty-game-card @GetCardClass(group.Status)">
+                        <div class="sporty-game-card-header">
+                            <span class="sporty-game-category">
+                                @if (sportIcon is not null)
+                                {
+                                    <img src="@sportIcon"
+                                         width="28" height="28" alt="" />
+                                }
+                                @group.Sport.SportName.ToUpperInvariant()
+                            </span>
 
-                <progress class="sporty-game-progress"
-                          value="12"
-                          max="12"
-                          aria-label="12 от 12 участници">
-                </progress>
+                            <span class="sporty-game-status">
+                                @GetStatusLabel(group.Status)
+                            </span>
+                        </div>
 
-                <div class="sporty-game-card-footer">
-                    <span>Позиция 2 в чакащия списък</span>
+                        <h3>@group.Sport.SportName</h3>
 
-                    <button type="button"
-                            class="sporty-game-details"
-                            disabled>
-                        Виж групата →
-                    </button>
-                </div>
-            </article>
+                        <p>
+                            @startAt.ToString("dd MMM", bgCulture)
+                            • @timeText
+                        </p>
+
+                        <p class="sporty-game-location">
+                            @GetLocation(group)@if (!string.IsNullOrWhiteSpace(district))
+                            {
+                                <text> • @district</text>
+                            }
+                        </p>
+
+                        <p class="sporty-game-limits">
+                            Минимум @(group.MinMembers?.ToString() ?? "—")
+                            • Максимум @group.MaxMembers
+                        </p>
+
+                        <progress class="sporty-game-progress"
+                                  value="@Math.Min(registeredCount, maxMembers)"
+                                  max="@maxMembers"
+                                  aria-label="@registeredCount от @group.MaxMembers участници">
+                        </progress>
+
+                        <div class="sporty-game-card-footer">
+                            <span>Позиция @waitingPosition в чакащия списък</span>
+
+                            <a asp-area=""
+                               asp-controller="Groups"
+                               asp-action="Details"
+                               asp-route-id="@group.GroupId"
+                               class="sporty-game-details">
+                                Виж групата →
+                            </a>
+                        </div>
+                    </article>
+                }
+            }
         </div>
     </section>
 
+    @* История *@
     <section class="sporty-my-groups-section"
              aria-labelledby="history-heading">
         <h2 id="history-heading">История</h2>
 
         <div class="sporty-games-grid" id="history-groups">
-            <article class="sporty-game-card sporty-game-card-completed">
-                <div class="sporty-game-card-header">
-                    <span class="sporty-game-category">
-                        <img src="~/images/sport-football.svg"
-                             width="28" height="28" alt="" />
-                        ФУТБОЛ
-                    </span>
+            @if (!historyGroups.Any())
+            {
+                <p>Все още нямаш приключили или отменени групи.</p>
+            }
+            else
+            {
+                @foreach (var group in historyGroups)
+                {
+                    var registeredCount = GetRegisteredCount(group);
+                    var maxMembers = Math.Max(group.MaxMembers, 1);
+                    var startAt = group.TimeSlot?.StartAt ?? group.StartAt;
+                    var timeText = group.TimeSlot is not null
+                        ? $"{group.TimeSlot.StartAt:HH:mm}–{group.TimeSlot.EndAt:HH:mm}"
+                        : startAt.ToString("HH:mm");
 
-                    <span class="sporty-game-status">Приключила</span>
-                </div>
+                    var sportIcon = GetSportIcon(group.Sport.SportName);
+                    var district = GetDistrict(group);
 
-                <h3>Неделен футбол</h3>
+                    <article class="sporty-game-card @GetCardClass(group.Status)">
+                        <div class="sporty-game-card-header">
+                            <span class="sporty-game-category">
+                                @if (sportIcon is not null)
+                                {
+                                    <img src="@sportIcon"
+                                         width="28" height="28" alt="" />
+                                }
+                                @group.Sport.SportName.ToUpperInvariant()
+                            </span>
 
-                <p>18 окт. • 17:00–18:30</p>
+                            <span class="sporty-game-status">
+                                @GetStatusLabel(group.Status)
+                            </span>
+                        </div>
 
-                <p class="sporty-game-location">
-                    Спортна база Младост • София
-                </p>
+                        <h3>@group.Sport.SportName</h3>
 
-                <p class="sporty-game-limits">
-                    Минимум 8 • Максимум 12
-                </p>
+                        <p>
+                            @startAt.ToString("dd MMM", bgCulture)
+                            • @timeText
+                        </p>
 
-                <progress class="sporty-game-progress"
-                          value="8"
-                          max="12"
-                          aria-label="8 от 12 участници">
-                </progress>
+                        <p class="sporty-game-location">
+                            @GetLocation(group)@if (!string.IsNullOrWhiteSpace(district))
+                            {
+                                <text> • @district</text>
+                            }
+                        </p>
 
-                <div class="sporty-game-card-footer">
-                    <span>8 от 12 участници</span>
+                        <p class="sporty-game-limits">
+                            Минимум @(group.MinMembers?.ToString() ?? "—")
+                            • Максимум @group.MaxMembers
+                        </p>
 
-                    <button type="button"
-                            class="sporty-game-details"
-                            disabled>
-                        Виж групата →
-                    </button>
-                </div>
-            </article>
+                        <progress class="sporty-game-progress"
+                                  value="@Math.Min(registeredCount, maxMembers)"
+                                  max="@maxMembers"
+                                  aria-label="@registeredCount от @group.MaxMembers участници">
+                        </progress>
+
+                        <div class="sporty-game-card-footer">
+                            <span>@registeredCount от @group.MaxMembers участници</span>
+
+                            <a asp-area=""
+                               asp-controller="Groups"
+                               asp-action="Details"
+                               asp-route-id="@group.GroupId"
+                               class="sporty-game-details">
+                                Виж групата →
+                            </a>
+                        </div>
+                    </article>
+                }
+            }
         </div>
     </section>
 </section>

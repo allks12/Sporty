@@ -1,5 +1,35 @@
-﻿@{
+﻿@model Sporty.Data.Entities.Group
+@using Sporty.Data.Entities
+
+@{
     ViewData["Title"] = "Детайли за групата";
+
+    var group = Model;
+    var venue = group.TimeSlot?.Venue ?? group.Venue;
+    var startAt = group.TimeSlot?.StartAt ?? group.StartAt;
+    var endAt = group.TimeSlot?.EndAt;
+
+    var registeredMembers = group.Members
+        .Where(m => m.ParticipantStatus == ParticipantStatus.Registered)
+        .ToList();
+
+    var waitingMembers = group.Members
+        .Where(m => m.ParticipantStatus == ParticipantStatus.Waitlisted)
+        .ToList();
+
+    var statusLabel = group.Status switch
+    {
+        GroupStatus.Open => "Отворена",
+        GroupStatus.Full => "Пълна",
+        GroupStatus.Confirmed => "Потвърдена",
+        GroupStatus.Cancelled => "Отменена",
+        GroupStatus.Completed => "Приключила",
+        _ => "Неизвестен статус"
+    };
+
+    var location = group.CustomLocation ?? venue?.Address ?? "Мястото не е посочено";
+    var district = group.District?.DistrictName ?? venue?.District?.DistrictName;
+    var isOutdoors = venue?.IsOutdoors;
 }
 
 <section class="sporty-details">
@@ -10,32 +40,107 @@
         ← Назад към групите
     </a>
 
-    @* Примерни данни за преглед на дизайна. *@
+    <span class="sporty-details-status">@statusLabel</span>
 
-    <span class="sporty-details-status">Отворена</span>
+    <h1>@group.Sport.SportName</h1>
 
-    <h1>Вечерен мач в Младост</h1>
-    <p class="sporty-details-subtitle">Футбол • На открито</p>
+    <p class="sporty-details-subtitle">
+        @(isOutdoors.HasValue
+            ? (isOutdoors.Value ? "На открито" : "На закрито")
+            : "Персонализирана локация")
+    </p>
 
     <div class="sporty-details-card">
-        <h2>24 октомври • 18:30–20:00</h2>
-        <p>Спортна база Младост</p>
-        <p class="sporty-details-muted">
-            София, ж.к. Младост 1 • Игрище 2
-        </p>
+        <h2>
+            @startAt.ToString("dd MMMM")
+            • @startAt.ToString("HH:mm")@if (endAt.HasValue)
+            {
+                <text>–@endAt.Value.ToString("HH:mm")</text>
+            }
+        </h2>
+
+        <p>@location</p>
+
+        @if (!string.IsNullOrWhiteSpace(district))
+        {
+            <p class="sporty-details-muted">@district, София</p>
+        }
 
         <hr />
 
-       
+        <p class="sporty-details-muted">
+            Организатор: @(group.Organizer?.Name ?? "Неизвестен")
+        </p>
+
+        <p class="sporty-details-muted">
+            Минимум: @(group.MinMembers?.ToString() ?? "—")
+            • Максимум: @group.MaxMembers участници
+        </p>
     </div>
 
     <div class="sporty-details-card">
-        <h2>Участници • 8 / 12</h2>
-        <p class="sporty-details-muted">
-            Иван Петров • Мария Георгиева<br />
-            Алекс Стоянов • Даниела Николова<br />
-            и още 4 участници
-        </p>
+        <h2>Участници • @registeredMembers.Count / @group.MaxMembers</h2>
+
+        @if (registeredMembers.Any())
+        {
+            @foreach (var member in registeredMembers)
+            {
+                <div class="sporty-participant">
+                    <strong>@member.User.Name</strong>
+
+                    @if (member.User.Contacts.Any())
+                    {
+                        <ul class="sporty-participant-contacts">
+                            @foreach (var contact in member.User.Contacts)
+                            {
+                                <li>
+                                    @contact.ContactType: @contact.ContactValue
+                                </li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <p class="sporty-details-muted">
+                            Няма добавени контакти.
+                        </p>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            <p class="sporty-details-muted">Все още няма записани участници.</p>
+        }
+
+        @if (waitingMembers.Any())
+{
+    <hr />
+    <h3>Чакащ списък • @waitingMembers.Count</h3>
+
+        @foreach (var member in waitingMembers)
+        {
+            <div class="sporty-participant">
+                <strong>@member.User.Name</strong>
+
+                @if (member.User.Contacts.Any())
+                {
+                    <ul class="sporty-participant-contacts">
+                        @foreach (var contact in member.User.Contacts)
+                        {
+                            <li>@contact.ContactType: @contact.ContactValue</li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="sporty-details-muted">
+                        Няма добавени контакти.
+                    </p>
+                }
+            </div>
+        }
+    }
     </div>
 
     <div class="sporty-details-weather">
@@ -45,9 +150,18 @@
         <p class="sporty-details-muted">Опитай отново по-късно.</p>
     </div>
 
-    <button type="button"
-            class="sporty-details-join"
-            disabled>
-        Включи се
-    </button>
+    @if (group.Status is GroupStatus.Open or GroupStatus.Full)
+    {
+        <form asp-controller="Groups"
+              asp-action="Join"
+              asp-route-id="@group.GroupId"
+              method="post">
+            @Html.AntiForgeryToken()
+
+            <button type="submit"
+                    class="sporty-details-join">
+                Включи се
+            </button>
+        </form>
+    }
 </section>

@@ -190,6 +190,8 @@ public class GroupInvitationServiceTests
         public Task<OperationResult<int>> CreateAsync(string organizerId, CreateGroupInput input) => throw new NotImplementedException();
         public Task<OperationResult<ParticipantStatus?>> LeaveAsync(int groupId, string userId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public Task<List<Group>> ListByOrganizerAsync(string userId) => throw new NotImplementedException();
+        public Task<List<Group>> ListForUserAsync(string userId) => throw new NotImplementedException();
+        public Task<Group?> GetByIdAsync(int groupId) => throw new NotImplementedException();
         public Task<List<Group>> ListAllAsync() => throw new NotImplementedException();
         public Task<OperationResult<int>> DeleteAsync(int groupId, string userId, bool isAdmin, string? reason = null) => throw new NotImplementedException();
         public Task<OperationResult<int>> CreateForTimeSlotAsync(string organizerId, int timeSlotId, int sportId, int? districtId, int minMembers, int maxMembers, CancellationToken cancellationToken = default) => throw new NotImplementedException();

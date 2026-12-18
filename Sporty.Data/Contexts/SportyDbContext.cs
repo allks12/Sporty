@@ -21,6 +21,7 @@ public class SportyDbContext : IdentityDbContext<ApplicationUser> {
     public DbSet<GroupStatusCheckLog> GroupStatusCheckLogs => Set<GroupStatusCheckLog>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<GroupInvitation> GroupInvitations => Set<GroupInvitation>();
+    public DbSet<UserContact> UserContacts => Set<UserContact>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) {
         base.OnModelCreating(modelBuilder);

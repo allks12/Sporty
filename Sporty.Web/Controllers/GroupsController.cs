@@ -103,9 +103,37 @@ public class GroupsController : Controller
         CreateGroupInput input,
         CancellationToken cancellationToken)
     {
+        var isVenue = string.Equals(input.LocationMode, "venue", StringComparison.OrdinalIgnoreCase);
+        var isCustom = string.Equals(input.LocationMode, "custom", StringComparison.OrdinalIgnoreCase);
+
+        if(!isVenue && !isCustom)
+        {
+            ModelState.AddModelError(nameof(input.LocationMode), "Невалиден режим на локация.");
+        }
+
+        if(isVenue && !input.TimeSlotId.HasValue)
+        {
+            ModelState.AddModelError(nameof(input.TimeSlotId), "Избери игрище.");
+        }
+
+        if(isCustom && !input.DistrictId.HasValue)
+        {
+            ModelState.AddModelError(nameof(input.DistrictId), "Избери район.");
+        }
+
+        if(isCustom && !input.Date.HasValue)
+        {
+            ModelState.AddModelError(nameof(input.Date), "Избери дата.");
+        }
+
+        if(isCustom && !input.StartTime.HasValue)
+        {
+            ModelState.AddModelError(nameof(input.StartTime), "Избери начален час.");
+        }
+
         if (ModelState.IsValid)
         {
-            var result = input.TimeSlotId.HasValue
+            var result = isVenue
                 ? await _groupService.CreateForTimeSlotAsync(
                     _userManager.GetUserId(User)!,
                     input.TimeSlotId.Value,
@@ -119,7 +147,7 @@ public class GroupsController : Controller
 
             if (result.Succeeded)
             {
-                return RedirectToAction(nameof(Mine));
+                return RedirectToAction("Index", "MyGroups");
             }
 
             foreach (var error in result.Errors)
@@ -148,11 +176,11 @@ public class GroupsController : Controller
                 ? "Включен си в чакащия списък на групата"
                 : "Успешно се включи в групата";
             
-            return RedirectToAction(nameof(Mine));
+            return RedirectToAction("Index", "MyGroups");
         }
 
         TempData["ErrorMessage"] = result.Errors.FirstOrDefault() ?? "Неуспешно включване в групата";
-        return RedirectToAction(nameof(Mine));
+        return RedirectToAction("Index", "MyGroups");
     }
     
     [Authorize]
@@ -171,11 +199,11 @@ public class GroupsController : Controller
                 ? "Напусна групата. Първият от чакащия списък беше преместен като участник."
                 : "Успешно напусна групата.";
 
-            return RedirectToAction(nameof(Mine));
+            return RedirectToAction("Index", "MyGroups");
         }
 
         TempData["ErrorMessage"] = result.Errors.FirstOrDefault() ?? "Неуспешно напускане на групата.";
-        return RedirectToAction(nameof(Mine));
+        return RedirectToAction("Index", "MyGroups");
     }
 
     [Authorize]
@@ -200,7 +228,7 @@ public class GroupsController : Controller
         {
             ErrorCode.NotFound => NotFound(),
             ErrorCode.Forbidden => Forbid(),
-            _ => RedirectToAction(nameof(Mine))
+            _ => RedirectToAction("Index", "MyGroups")
         };
     }
 
@@ -253,5 +281,17 @@ public class GroupsController : Controller
             latitude = location.Value.latitude,
             longitude = location.Value.longitude
         });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Details(int id)
+    {
+        var group = await _groupService.GetByIdAsync(id);
+        if (group is null)
+        {
+            return NotFound();
+        }
+
+        return View(group);
     }
 }

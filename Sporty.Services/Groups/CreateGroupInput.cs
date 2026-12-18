@@ -7,18 +7,16 @@ public class CreateGroupInput {
     [Required(ErrorMessage = "Избери спорт.")]
     public int? SportId {get; set;}
 
-    [Required(ErrorMessage = "Въведи локация.")]
     [StringLength(300)]
     public string? CustomLocation {get; set;}
 
-    [Required(ErrorMessage = "Избери район.")]
     public int? DistrictId {get; set;}
 
-    [Required(ErrorMessage = "Избери дата.")]
     public DateOnly? Date {get; set;}
 
-    [Required(ErrorMessage = "Избери начален час.")]
     public TimeOnly? StartTime {get; set;}
+
+    public string LocationMode {get; set;} = "custom";
 
     [Required(ErrorMessage = "Въведи минимален брой.")]
     [Range(2, 100)]

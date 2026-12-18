@@ -66,6 +66,12 @@ else
                     <span>
                         Свободни места: @game.AvailablePlaces
                     </span>
+                    <a asp-controller="Groups"
+                       asp-action="Details"
+                       asp-route-id="@game.GroupId"
+                       class="btn btn-outline-success">
+                        Виж групата →
+                    </a>
                 </div>
             </article>
         }

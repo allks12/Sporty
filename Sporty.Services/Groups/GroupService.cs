@@ -11,6 +11,8 @@ public interface IGroupService {
     Task<OperationResult<ParticipantStatus>> JoinAsync(int groupId, string userId, CancellationToken cancellationToken = default);
     Task<OperationResult<ParticipantStatus?>> LeaveAsync(int groupId, string userId, CancellationToken cancellationToken = default);
     Task<List<Group>> ListByOrganizerAsync(string userId);
+    Task<List<Group>> ListForUserAsync(string userId);
+    Task<Group?> GetByIdAsync(int groupId);
     Task<List<Group>> ListAllAsync();
     Task<OperationResult<int>> DeleteAsync(int groupId, string userId, bool isAdmin, string? reason = null);
     Task<OperationResult<int>> CreateForTimeSlotAsync(
@@ -145,7 +147,7 @@ public class GroupService : IGroupService {
 
         var now = GetCurrentBulgarianTime();
 
-        if (group.Status is GroupStatus.Cancelled or GroupStatus.Completed)
+        if (group.Status is GroupStatus.Cancelled or GroupStatus.Completed || group.StartAt <= now)
         {
             await transaction.RollbackAsync(cancellationToken);
             return OperationResult<ParticipantStatus?>.Failure(ErrorCode.Conflict, "Напускането на тази група не е възможно.");
@@ -223,6 +225,12 @@ public class GroupService : IGroupService {
 
     public Task<List<Group>> ListByOrganizerAsync(string userId) =>
         Query().Where(g => g.OrganizerId == userId).ToListAsync();
+
+    public Task<List<Group>> ListForUserAsync(string userId) =>
+        Query().Where(g => g.OrganizerId == userId || g.Members.Any(m => m.UserId == userId)).ToListAsync();
+
+    public Task<Group?> GetByIdAsync(int groupId) =>
+        Query().FirstOrDefaultAsync(g => g.GroupId == groupId);
 
     public Task<List<Group>> ListAllAsync() =>
         Query().ToListAsync();
@@ -367,7 +375,7 @@ public class GroupService : IGroupService {
             OrganizerId = organizerId,
             SportId = input.SportId!.Value,
             DistrictId = input.DistrictId,
-            CustomLocation = input.CustomLocation!.Trim(),
+            CustomLocation = input.CustomLocation?.Trim(),
             StartAt = input.Date!.Value.ToDateTime(input.StartTime!.Value),
             MinMembers = input.MinMembers,
             MaxMembers = input.MaxMembers!.Value,
@@ -393,5 +401,10 @@ public class GroupService : IGroupService {
             .Include(g => g.District)
             .Include(g => g.Organizer)
             .Include(g => g.Members)
+                .ThenInclude(m => m.User)
+                    .ThenInclude(u => u.Contacts)
+            .Include(g => g.Venue)
+            .Include(g => g.TimeSlot)
+                .ThenInclude(t => t!.Venue)
             .OrderByDescending(g => g.StartAt);
 }
