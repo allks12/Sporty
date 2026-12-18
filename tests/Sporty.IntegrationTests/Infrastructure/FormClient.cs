@@ -23,7 +23,9 @@ public static partial class FormClient {
             ["Input.Name"] = name,
             ["Input.Email"] = email,
             ["Input.Password"] = password,
-            ["Input.ConfirmPassword"] = password
+            ["Input.ConfirmPassword"] = password,
+            ["Input.Contacts[0].ContactType"] = "Instagram",
+            ["Input.Contacts[0].ContactValue"] = "testuser"
         });
 
     public static Task<HttpResponseMessage> LoginAsync(this HttpClient client, string email, string password) =>
