@@ -1112,12 +1112,12 @@ a.sporty-button-secondary {
         right: 12px;
     }
 }
-        text-decoration: none;
-    }
+        
 
 .sporty-my-groups {
     max-width: 760px;
-    margin: 24px auto;
+    margin: 0 auto 24px;
+    padding: 24px 12px 0;
     color: #18352b;
 }
 
@@ -1202,6 +1202,7 @@ a.sporty-button-secondary {
 @media (min-width: 768px) {
     .sporty-my-groups {
         margin: 40px auto;
+        padding: 0;
     }
 
         .sporty-my-groups h1 {
