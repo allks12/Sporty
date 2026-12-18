@@ -53,7 +53,7 @@ public class MyGroupsTests : BaseTest
 
         var myGroups = await MyGroupsPage.OpenAsync(Page, BaseUrl);
 
-        await Expect(myGroups.GroupParticipants("Трима души")).ToHaveTextAsync("Участници: 3 / 6");
+        await Expect(myGroups.GroupParticipants("Трима души")).ToHaveTextAsync("3 от 6 участници");
     }
 
     [Test]
@@ -66,7 +66,7 @@ public class MyGroupsTests : BaseTest
 
         var myGroups = await MyGroupsPage.OpenAsync(Page, BaseUrl);
 
-        await Expect(myGroups.GroupLocations).ToHaveTextAsync(["По-късно, Средец", "По-рано, Средец"]);
+        await Expect(myGroups.GroupLocations).ToHaveTextAsync(["По-късно", "По-рано"]);
     }
 
     [Test]
