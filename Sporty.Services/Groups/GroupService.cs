@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Sporty.Data.Contexts;
 using Sporty.Data.Entities;
@@ -231,7 +232,8 @@ public class GroupService : IGroupService {
                     .Select(g => new { UserId = g.Key, Count = g.Count() })
                     .ToDictionaryAsync(x => x.UserId, x => x.Count, cancellationToken);
 
-            nextWaitlisted = ParticipationRules.NextFromWaitlist(group.Members, activityCounts);
+            var registeredCount = group.Members.Count(m => m.ParticipantStatus == ParticipantStatus.Registered);
+            var waitingCount = group.Members.Count(m => m.ParticipantStatus == ParticipantStatus.Waitlisted);
 
             var admissionCount = group.RequireEvenPlayerCount
                 ? ParticipationRules.GetEvenGroupAdmissionCount(
@@ -240,7 +242,7 @@ public class GroupService : IGroupService {
 
             for (var i = 0; i < admissionCount; i++)
             {
-                var next = ParticipationRules.NextFromWaitlist(group.Members);
+                var next = ParticipationRules.NextFromWaitlist(group.Members, activityCounts);
                 if (next is null) break;
 
                 next.ParticipantStatus = ParticipantStatus.Registered;
