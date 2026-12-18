@@ -35,9 +35,24 @@ public class GroupServiceTests {
         DistrictId = 9,
         Date = Today.AddDays(2),
         StartTime = new TimeOnly(18, 30),
+        EndTime = new TimeOnly(19, 30),
         MinMembers = 4,
         MaxMembers = 10
     };
+
+    [Theory]
+    [InlineData(4, 6, 1, 0)] 
+    [InlineData(4, 6, 2, 2)] 
+    [InlineData(5, 6, 1, 1)] 
+    [InlineData(4, 5, 2, 0)] 
+    public void GetEvenGroupAdmissionCount_RespectsPairsAndCapacity(
+    int registeredCount, int maxMembers, int waitingCount, int expected)
+    {
+        var actual = ParticipationRules.GetEvenGroupAdmissionCount(
+            registeredCount, maxMembers, waitingCount);
+
+        Assert.Equal(expected, actual);
+    }
 
     [Fact]
     public async Task Create_SavesOpenGroup_WithTheOrganizerAsMember() {

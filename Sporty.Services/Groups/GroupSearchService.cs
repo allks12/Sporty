@@ -49,8 +49,10 @@ public class GroupSearchService : IGroupSearchService
             .Select(group => new GroupSearchItem
             {
                 GroupId = group.GroupId,
+                Status = group.Status,
                 SportName = group.Sport.SportName,
                 StartAt = group.StartAt,
+                EndAt = group.TimeSlot != null ? group.TimeSlot.EndAt : group.EndAt,
 
                 Location = group.Venue != null
                     ? group.Venue.Address
@@ -101,7 +103,8 @@ public class GroupSearchService : IGroupSearchService
         return _context.Groups
             .AsNoTracking()
             .Where(group =>
-                group.Status == GroupStatus.Open &&
+                (group.Status == GroupStatus.Open ||
+                group.Status == GroupStatus.Full) &&
                 group.StartAt > now);
     }
 

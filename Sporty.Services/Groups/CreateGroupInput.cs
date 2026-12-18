@@ -15,6 +15,7 @@ public class CreateGroupInput {
     public DateOnly? Date {get; set;}
 
     public TimeOnly? StartTime {get; set;}
+    public TimeOnly? EndTime { get; set; }
 
     public string LocationMode {get; set;} = "custom";
 
@@ -25,6 +26,7 @@ public class CreateGroupInput {
     [Required(ErrorMessage = "Въведи максимален брой.")]
     [Range(2, 100)]
     public int? MaxMembers {get; set;}
-    
+    public bool RequireEvenPlayerCount { get; set; }
+
     public int? TimeSlotId { get; set; }
 }

@@ -12,8 +12,10 @@ public class Group {
     public int SportId {get; set;}
     public Sport Sport {get; set;} = null!;
     public DateTime StartAt {get; set;}
+    public DateTime? EndAt { get; set; }
     public int? MinMembers {get; set;}
     public int MaxMembers {get; set;}
+    public bool RequireEvenPlayerCount { get; set; }
     public GroupStatus Status {get; set;}
 
     public int? VenueId {get; set;}

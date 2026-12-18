@@ -62,9 +62,10 @@ public class CreateGroupTests : BaseTest
 
         await Expect(myGroups.Heading).ToHaveTextAsync("Моите групи");
         await Expect(myGroups.GroupCards).ToHaveCountAsync(1);
-        await Expect(myGroups.GroupHeading(data.Address!)).ToHaveTextAsync($"Волейбол • {data.Date:dd.MM.yyyy} 18:30");
-        await Expect(myGroups.GroupLocation(data.Address!)).ToHaveTextAsync($"{data.Address}, Лозенец");
-        await Expect(myGroups.GroupParticipants(data.Address!)).ToHaveTextAsync("Участници: 1 / 12"); // the organizer counts
+        await Expect(myGroups.GroupHeading(data.Address!)).ToHaveTextAsync("Волейбол — Лозенец");
+        await Expect(myGroups.GroupDateTime(data.Address!)).ToHaveTextAsync($"{data.Date:dd.MM.yyyy} • 18:30");
+        await Expect(myGroups.GroupLocation(data.Address!)).ToHaveTextAsync(data.Address!);
+        await Expect(myGroups.GroupParticipants(data.Address!)).ToHaveTextAsync("1 от 12 участници"); // the organizer counts
     }
 
     [Test]

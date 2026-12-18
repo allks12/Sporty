@@ -42,6 +42,7 @@ public class GroupsController : Controller
             .Include(g => g.Venue)
             .Include(g => g.TimeSlot)
             .Include(g => g.Members)
+            .Include(g => g.Organizer)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))

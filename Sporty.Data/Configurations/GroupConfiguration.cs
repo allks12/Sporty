@@ -12,6 +12,9 @@ public class GroupConfiguration : IEntityTypeConfiguration<Group> {
             .IsRequired()
             .HasColumnType("timestamp without time zone");
 
+        builder.Property(g => g.EndAt)
+            .HasColumnType("timestamp without time zone");
+
         builder.Property(g => g.MinMembers)
             .IsRequired(false);
 

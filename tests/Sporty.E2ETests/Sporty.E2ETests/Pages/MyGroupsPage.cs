@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Sporty.E2ETests.Pages;
 
 public class MyGroupsPage : BasePage
@@ -12,17 +14,25 @@ public class MyGroupsPage : BasePage
         return new MyGroupsPage(page);
     }
 
-    public ILocator GroupCards => Page.Locator("main .sporty-details-card");
-    public ILocator GroupLocations => GroupCards.Locator("p:not(.sporty-details-muted)");
-    public ILocator CreateGroupLink => Page.Locator("main a.sporty-button-primary");
+    //Cards of the groups the user organizes ("Организирам" section)
+    public ILocator GroupCards => Page.Locator("#organized-groups .sporty-game-card");
+    public ILocator GroupLocations => GroupCards.Locator(".sporty-game-location");
+    public ILocator CreateGroupLink => Page.Locator("main a.sporty-my-groups-create");
 
-    //The location line of a card is "<address>, <district>"
+    //The location line of a card holds only the address; the district is in the heading
     public ILocator GroupCard(string address) =>
-        GroupCards.Filter(new() { Has = Page.Locator("p", new() { HasTextString = address + "," }) });
+        GroupCards.Filter(new()
+        {
+            Has = Page.Locator(".sporty-game-location", new() { HasTextRegex = new Regex($"^\\s*{Regex.Escape(address)}\\s*$") })
+        });
 
-    public ILocator GroupHeading(string address) => GroupCard(address).Locator("h2");
-    public ILocator GroupLocation(string address) => GroupCard(address).Locator("p").First;
-    public ILocator GroupParticipants(string address) => GroupCard(address).Locator("p.sporty-details-muted");
+    //"<sport> — <district>"
+    public ILocator GroupHeading(string address) => GroupCard(address).Locator("h3");
+    //"dd.MM.yyyy • HH:mm"
+    public ILocator GroupDateTime(string address) => GroupCard(address).Locator("p:not([class])");
+    public ILocator GroupLocation(string address) => GroupCard(address).Locator(".sporty-game-location");
+    //"<registered> от <max> участници"
+    public ILocator GroupParticipants(string address) => GroupCard(address).Locator(".sporty-game-card-footer > span");
 
     public async Task<MyGroupsPage> DeleteGroupAsync(string address)
     {

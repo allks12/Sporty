@@ -129,6 +129,7 @@ public class GroupsAndUsersTests : IClassFixture<SportyWebApplicationFactory> {
             ["DistrictId"] = "9",
             ["Date"] = date.ToString("yyyy-MM-dd"),
             ["StartTime"] = "18:30",
+            ["EndTime"] = "19:30",
             ["MinMembers"] = "4",
             ["MaxMembers"] = "10"
         });
