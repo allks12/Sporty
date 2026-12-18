@@ -12,11 +12,28 @@ namespace Sporty.Web.Areas.Admin.Controllers;
 [Authorize(Roles = AppRoles.Admin)]
 public class VenuesController : Controller
 {
-    private readonly SportyDbContext _context;
+    private static readonly string[] AllowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
+    private static readonly Dictionary<string, string> MimeToExtension = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["image/jpeg"] = ".jpg",
+        ["image/jpg"] = ".jpg",
+        ["image/png"] = ".png",
+        ["image/webp"] = ".webp"
+    };
+    private const long MaxImageBytes = 5 * 1024 * 1024;
 
-    public VenuesController(SportyDbContext context)
+    private readonly SportyDbContext _context;
+    private readonly IWebHostEnvironment _environment;
+    private readonly IHttpClientFactory _httpClientFactory;
+
+    public VenuesController(
+        SportyDbContext context,
+        IWebHostEnvironment environment,
+        IHttpClientFactory httpClientFactory)
     {
         _context = context;
+        _environment = environment;
+        _httpClientFactory = httpClientFactory;
     }
 
     public async Task<IActionResult> Index()
@@ -106,9 +123,17 @@ public class VenuesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
-        var venue = await _context.Venues.FindAsync(id);
+        var venue = await _context.Venues
+            .Include(v => v.Photos)
+            .FirstOrDefaultAsync(v => v.VenueId == id);
+
         if (venue != null)
         {
+            foreach (var photo in venue.Photos)
+            {
+                DeleteLocalImageFile(photo.ImageUrl);
+            }
+
             _context.Venues.Remove(venue);
             await _context.SaveChangesAsync();
         }
@@ -118,31 +143,69 @@ public class VenuesController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddPhoto(int venueId, string imageUrl)
+    public async Task<IActionResult> AddPhoto(int venueId, IFormFile? imageFile, string? imageUrl, CancellationToken cancellationToken)
     {
-        var trimmedUrl = imageUrl?.Trim();
-
-        if (string.IsNullOrWhiteSpace(trimmedUrl) ||
-            !Uri.TryCreate(trimmedUrl, UriKind.Absolute, out var parsedUri) ||
-            (parsedUri.Scheme != Uri.UriSchemeHttp && parsedUri.Scheme != Uri.UriSchemeHttps))
-        {
-            TempData["Error"] = "Невалиден URL адрес. Въведете коректен линк, започващ с http:// или https://.";
-            return RedirectToAction(nameof(Index));
-        }
-
-        var venueExists = await _context.Venues.AnyAsync(v => v.VenueId == venueId);
+        var venueExists = await _context.Venues.AnyAsync(v => v.VenueId == venueId, cancellationToken);
         if (!venueExists)
             return NotFound();
+
+        string? storedPath;
+
+        if (imageFile is { Length: > 0 })
+        {
+            if (imageFile.Length > MaxImageBytes)
+            {
+                TempData["Error"] = "Снимката не може да надвишава 5 MB.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var ext = Path.GetExtension(imageFile.FileName).ToLowerInvariant();
+            if (!AllowedExtensions.Contains(ext))
+            {
+                TempData["Error"] = "Разрешени са само JPG, PNG и WEBP файлове.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var folderPath = GetVenuesUploadFolder();
+            var fileName = $"{Guid.NewGuid()}{ext}";
+            var fullPath = Path.Combine(folderPath, fileName);
+
+            await using var stream = new FileStream(fullPath, FileMode.Create);
+            await imageFile.CopyToAsync(stream, cancellationToken);
+
+            storedPath = $"/uploads/venues/{fileName}";
+        }
+        else
+        {
+            var trimmedUrl = imageUrl?.Trim();
+            if (string.IsNullOrWhiteSpace(trimmedUrl) ||
+                !Uri.TryCreate(trimmedUrl, UriKind.Absolute, out var parsedUri) ||
+                (parsedUri.Scheme != Uri.UriSchemeHttp && parsedUri.Scheme != Uri.UriSchemeHttps))
+            {
+                TempData["Error"] = "Изберете файл или въведете валиден http:// или https:// линк.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                storedPath = await DownloadAndSaveImageAsync(parsedUri, cancellationToken);
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = "Неуспешно изтегляне или запазване на снимката от посочения линк.";
+                return RedirectToAction(nameof(Index));
+            }
+        }
 
         _context.VenuePhotos.Add(new VenuePhoto
         {
             VenueId = venueId,
-            ImageUrl = parsedUri.ToString(),
+            ImageUrl = storedPath,
             CreatedAt = DateTime.UtcNow
         });
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(cancellationToken);
 
-        TempData["Success"] = "Снимката беше добавена успешно.";
+        TempData["Success"] = "Снимката беше запазена успешно.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -153,12 +216,107 @@ public class VenuesController : Controller
         var photo = await _context.VenuePhotos.FindAsync(photoId);
         if (photo != null)
         {
+            DeleteLocalImageFile(photo.ImageUrl);
             _context.VenuePhotos.Remove(photo);
             await _context.SaveChangesAsync();
             TempData["Success"] = "Снимката беше премахната.";
         }
 
         return RedirectToAction(nameof(Index));
+    }
+
+    private string GetVenuesUploadFolder()
+    {
+        var webRoot = _environment.WebRootPath;
+        if (string.IsNullOrWhiteSpace(webRoot))
+        {
+            webRoot = Path.Combine(_environment.ContentRootPath, "wwwroot");
+        }
+
+        var folder = Path.Combine(webRoot, "uploads", "venues");
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    private async Task<string> DownloadAndSaveImageAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        var client = _httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
+
+        using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var contentLength = response.Content.Headers.ContentLength;
+        if (contentLength.HasValue && contentLength.Value > MaxImageBytes)
+        {
+            throw new InvalidOperationException("Image too large.");
+        }
+
+        var mediaType = response.Content.Headers.ContentType?.MediaType;
+        var uriExt = Path.GetExtension(uri.AbsolutePath).ToLowerInvariant();
+
+        string? ext = null;
+        if (!string.IsNullOrWhiteSpace(mediaType) && MimeToExtension.TryGetValue(mediaType, out var mimeExt))
+        {
+            ext = mimeExt;
+        }
+        else if (AllowedExtensions.Contains(uriExt))
+        {
+            ext = uriExt == ".jpeg" ? ".jpg" : uriExt;
+        }
+
+        if (ext is null)
+        {
+            throw new InvalidOperationException("Unsupported image format.");
+        }
+
+        var folderPath = GetVenuesUploadFolder();
+        var fileName = $"{Guid.NewGuid()}{ext}";
+        var fullPath = Path.Combine(folderPath, fileName);
+
+        await using var sourceStream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using var fileStream = new FileStream(fullPath, FileMode.Create);
+
+        var buffer = new byte[81920];
+        long totalRead = 0;
+        int bytesRead;
+        while ((bytesRead = await sourceStream.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            totalRead += bytesRead;
+            if (totalRead > MaxImageBytes)
+            {
+                fileStream.Close();
+                if (System.IO.File.Exists(fullPath))
+                {
+                    System.IO.File.Delete(fullPath);
+                }
+                throw new InvalidOperationException("Image exceeds maximum allowed size.");
+            }
+
+            await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+        }
+
+        return $"/uploads/venues/{fileName}";
+    }
+
+    private void DeleteLocalImageFile(string? imageUrl)
+    {
+        if (string.IsNullOrWhiteSpace(imageUrl))
+            return;
+
+        const string prefix = "/uploads/venues/";
+        if (!imageUrl.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var fileName = Path.GetFileName(imageUrl[prefix.Length..]);
+        if (string.IsNullOrWhiteSpace(fileName))
+            return;
+
+        var fullPath = Path.Combine(GetVenuesUploadFolder(), fileName);
+        if (System.IO.File.Exists(fullPath))
+        {
+            System.IO.File.Delete(fullPath);
+        }
     }
 
     private async Task PopulateDropdownsAsync(int? selectedSportId = null, int? selectedDistrictId = null)
