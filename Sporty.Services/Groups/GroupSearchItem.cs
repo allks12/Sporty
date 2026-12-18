@@ -11,6 +11,8 @@ public class GroupSearchItem
 
     public DateTime StartAt { get; set; }
 
+    public DateTime? EndAt { get; set; }
+
     public string Location { get; set; } = string.Empty;
 
     public string DistrictName { get; set; } = string.Empty;

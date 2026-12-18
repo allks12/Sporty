@@ -1319,6 +1319,26 @@ a.sporty-button-secondary {
      overflow: hidden;
      z-index: 1;
  }
+#even-player-count-field:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#even-player-count-field input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    min-height: 0;
+    flex: 0 0 20px;
+    margin: 0;
+    padding: 0;
+    accent-color: #126748;
+}
+
+#even-player-count-field label {
+    margin: 0;
+    cursor: pointer;
+}
 .sporty-game-card-footer {
     display: flex;
     align-items: center;

@@ -19,6 +19,7 @@ public class CreateGroupInput {
 
     [Required(ErrorMessage = "Избери начален час.")]
     public TimeOnly? StartTime {get; set;}
+    public TimeOnly? EndTime { get; set; }
 
     [Required(ErrorMessage = "Въведи минимален брой.")]
     [Range(2, 100)]
@@ -27,6 +28,7 @@ public class CreateGroupInput {
     [Required(ErrorMessage = "Въведи максимален брой.")]
     [Range(2, 100)]
     public int? MaxMembers {get; set;}
-    
+    public bool RequireEvenPlayerCount { get; set; }
+
     public int? TimeSlotId { get; set; }
 }

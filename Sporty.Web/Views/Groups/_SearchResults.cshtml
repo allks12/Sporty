@@ -38,7 +38,7 @@ else
 
                 <h3>@game.SportName — @game.DistrictName</h3>
 
-                <p>@game.StartAt.ToString("dd.MM.yyyy • HH:mm")</p>
+                <p>@game.StartAt.ToString("dd.MM.yyyy • HH:mm")@(game.EndAt is DateTime endAt ? $"–{endAt:HH:mm}" : "")</p>
 
                 <p class="sporty-game-location">
                     @game.Location

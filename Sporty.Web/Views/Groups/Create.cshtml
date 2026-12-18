@@ -177,6 +177,11 @@
             <span asp-validation-for="MaxMembers" class="text-danger"></span>
         </div>
 
+        <div id="even-player-count-field" hidden>
+    <input asp-for="RequireEvenPlayerCount" type="checkbox" disabled />
+    <label asp-for="RequireEvenPlayerCount">Изисквай четен брой играчи</label>
+</div>
+
         <button type="submit"
                 class="sporty-auth-submit">
             Създай групата
@@ -373,5 +378,25 @@
 
         
         selectLocation(document.getElementById("location-mode").value === "venue");
+
+        const evenPlayerField = document.getElementById("even-player-count-field");
+const evenPlayerCheckbox = evenPlayerField.querySelector('input[type="checkbox"]');
+const sportSelect = evenPlayerField.closest("form").querySelector('select[name="SportId"]');
+const teamSports = ["футбол", "волейбол", "баскетбол"];
+
+function updateEvenPlayerOption() {
+    const sportName = sportSelect.selectedOptions[0]?.textContent.trim().toLowerCase();
+    const isTeamSport = teamSports.includes(sportName);
+
+    evenPlayerField.hidden = !isTeamSport;
+    evenPlayerCheckbox.disabled = !isTeamSport;
+
+    if (!isTeamSport) {
+        evenPlayerCheckbox.checked = false;
+    }
+}
+
+sportSelect.addEventListener("change", updateEvenPlayerOption);
+updateEvenPlayerOption();
     </script>
 }

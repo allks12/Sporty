@@ -52,6 +52,7 @@ public class GroupSearchService : IGroupSearchService
                 Status = group.Status,
                 SportName = group.Sport.SportName,
                 StartAt = group.StartAt,
+                EndAt = group.TimeSlot != null ? group.TimeSlot.EndAt : group.EndAt,
 
                 Location = group.Venue != null
                     ? group.Venue.Address
