@@ -1112,12 +1112,12 @@ a.sporty-button-secondary {
         right: 12px;
     }
 }
-        text-decoration: none;
-    }
+        
 
 .sporty-my-groups {
     max-width: 760px;
-    margin: 24px auto;
+    margin: 0 auto 24px;
+    padding: 24px 12px 0;
     color: #18352b;
 }
 
@@ -1202,6 +1202,7 @@ a.sporty-button-secondary {
 @media (min-width: 768px) {
     .sporty-my-groups {
         margin: 40px auto;
+        padding: 0;
     }
 
         .sporty-my-groups h1 {
@@ -1337,4 +1338,54 @@ a.sporty-button-secondary {
 #even-player-count-field label {
     margin: 0;
     cursor: pointer;
+}
+.sporty-game-card-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+    .sporty-game-card-footer > span:first-child {
+        margin-right: auto;
+    }
+
+.sporty-group-action {
+    padding: 8px 14px;
+    border: 1px solid;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.sporty-group-delete {
+    background-color: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+
+.sporty-group-leave,
+.sporty-group-withdraw {
+    background-color: #fff7ed;
+    border-color: #fed7aa;
+    color: #c2410c;
+}
+
+.sporty-game-card-footer .sporty-game-details {
+    background: transparent;
+    border: none;
+    color: #126748;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+    .sporty-group-action:disabled,
+    .sporty-game-card-footer .sporty-game-details:disabled {
+        cursor: not-allowed;
+    }
+
+@media (max-width: 575px) {
+    .sporty-game-card-footer > span:first-child {
+        flex-basis: 100%;
+    }
 }

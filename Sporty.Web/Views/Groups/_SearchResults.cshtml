@@ -1,4 +1,5 @@
-﻿@model Sporty.Web.Models.GroupSearchViewModel
+﻿@using Sporty.Data.Entities
+@model Sporty.Web.Models.GroupSearchViewModel
 
 @if (Model.Errors.Count > 0)
 {
@@ -24,14 +25,14 @@ else
     <div class="sporty-games-grid">
         @foreach (var game in Model.Result.Items)
         {
-            <article class="sporty-game-card">
+            <article class="sporty-game-card @(game.Status == GroupStatus.Full ? "sporty-game-card-full" : "")">
                 <div class="sporty-game-card-header">
                     <span class="sporty-game-category">
                         @game.SportName
                     </span>
 
                     <span class="sporty-game-status">
-                        Отворена
+                        @(game.Status == GroupStatus.Full ? "Пълна" : "Отворена")
                     </span>
                 </div>
 
@@ -66,6 +67,11 @@ else
                     <span>
                         Свободни места: @game.AvailablePlaces
                     </span>
+                    <button type="button"
+                            class="sporty-game-details"
+                            disabled>
+                        Виж групата →
+                    </button>
                 </div>
             </article>
         }

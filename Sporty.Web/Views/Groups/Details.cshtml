@@ -1,5 +1,6 @@
 ﻿@{
     ViewData["Title"] = "Детайли за групата";
+    var isFull = false;
 }
 
 <section class="sporty-details">
@@ -26,7 +27,10 @@
 
         <hr />
 
-       
+        <p class="sporty-details-muted">
+            Изисква се четен брой играчи.
+        </p>
+
     </div>
 
     <div class="sporty-details-card">
@@ -35,6 +39,15 @@
             Иван Петров • Мария Георгиева<br />
             Алекс Стоянов • Даниела Николова<br />
             и още 4 участници
+        </p>
+    </div>
+
+    <div class="sporty-details-card">
+        <h2>Чакащ списък • 2</h2>
+
+        <p class="sporty-details-muted">
+            1. Николай Петров<br />
+            2. Виктория Иванова
         </p>
     </div>
 
@@ -48,6 +61,6 @@
     <button type="button"
             class="sporty-details-join"
             disabled>
-        Включи се
+        @(isFull ? "Включи се в чакащия списък" : "Включи се")
     </button>
 </section>

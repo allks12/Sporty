@@ -1,5 +1,9 @@
-﻿@{
+﻿@using System.Globalization
+@using Sporty.Web.Controllers
+@model HomeIndexViewModel
+@{
     ViewData["Title"] = "Начало";
+    var bgCulture = new CultureInfo("bg-BG");
 }
 
 <section class="sporty-hero">
@@ -37,74 +41,80 @@
         </a>
     </div>
 </section>
+
 <section class="sporty-upcoming">
     <h2>Предстоящи игри</h2>
     <p class="sporty-upcoming-description">
-        София • Най-близки по дата
+        Най-близки по дата
     </p>
-    <div class="sporty-games-grid">
-    <article class="sporty-game-card">
-        <div class="sporty-game-card-header">
-                <span class="sporty-game-category">
-                    <img src="~/images/sport-football.svg"
-                         width="28" height="28" alt="" />
-                    ФУТБОЛ
-                </span>
-            <span class="sporty-game-status">Отворена</span>
+
+    @if (Model.UpcomingGames.Count == 0)
+    {
+        <p>В момента няма предстоящи игри.</p>
+    }
+    else
+    {
+        <div class="sporty-games-grid">
+            @foreach (var game in Model.UpcomingGames)
+            {
+                var localStart = game.StartAt.ToLocalTime();
+                var datePart = localStart.ToString("d MMM", bgCulture);
+                var timePart = game.EndAt.HasValue
+                    ? $"{localStart:HH:mm}–{game.EndAt.Value.ToLocalTime():HH:mm}"
+                    : localStart.ToString("HH:mm");
+
+                var sportLower = game.SportName.ToLowerInvariant();
+                string? iconPath = sportLower.Contains("футбол")
+                    ? "~/images/sport-football.svg"
+                    : sportLower.Contains("баскетбол")
+                        ? "~/images/sport-basketball.svg"
+                        : null;
+
+                <article class="sporty-game-card @(game.IsFull ? "sporty-game-card-full" : string.Empty)">
+                    <div class="sporty-game-card-header">
+                        <span class="sporty-game-category">
+                            @if (iconPath is not null)
+                            {
+                                <img src="@Url.Content(iconPath)"
+                                     width="28" height="28" alt="" />
+                            }
+                            @game.SportName.ToUpperInvariant()
+                        </span>
+                        <span class="sporty-game-status">@game.StatusText</span>
+                    </div>
+
+                    <h3>@game.Title</h3>
+
+                    <p>@datePart • @timePart</p>
+                    <p class="sporty-game-location">@game.LocationLabel</p>
+                    <p class="sporty-game-limits">
+                        @(game.MinMembers.HasValue ? $"Минимум {game.MinMembers} • Максимум {game.MaxMembers}" : $"Максимум {game.MaxMembers}")
+                    </p>
+
+                    <progress class="sporty-game-progress"
+                              value="@game.RegisteredCount"
+                              max="@(game.MaxMembers > 0 ? game.MaxMembers : 1)"
+                              aria-label="@game.RegisteredCount от @game.MaxMembers участници">
+                    </progress>
+
+                    <div class="sporty-game-card-footer">
+                        <span>@game.RegisteredCount от @game.MaxMembers участници</span>
+                        <a asp-area=""
+                           asp-controller="Groups"
+                           asp-action="Index"
+                           class="sporty-game-details">
+                            Виж групата →
+                        </a>
+                    </div>
+                </article>
+            }
         </div>
+    }
 
-        <h3>Вечерен мач в Младост</h3>
-
-        <p>24 окт. • 18:30–20:00</p>
-        <p class="sporty-game-location">
-            Спортна база Младост • София
-        </p>
-        <p class="sporty-game-limits">Минимум 8 • Максимум 12</p>
-
-        <progress class="sporty-game-progress"
-                  value="8"
-                  max="12"
-                  aria-label="8 от 12 участници">
-        </progress>
-
-        <div class="sporty-game-card-footer">
-            <span>8 от 12 участници</span>
-            <button type="button" class="sporty-game-details">
-                Виж групата →
-            </button>
-        </div>
-    </article>
-    <article class="sporty-game-card sporty-game-card-full">
-        <div class="sporty-game-card-header">
-                <span class="sporty-game-category">
-                    <img src="~/images/sport-basketball.svg"
-                         width="28" height="28" alt="" />
-                    БАСКЕТБОЛ
-                </span>
-            <span class="sporty-game-status">Пълна</span>
-        </div>
-
-        <h3>Баскетбол след работа</h3>
-
-        <p>24 окт. • 19:00–20:00</p>
-        <p class="sporty-game-location">Южен парк • София</p>
-        <p class="sporty-game-limits">Минимум 6 • Максимум 10</p>
-
-        <progress class="sporty-game-progress"
-                  value="10"
-                  max="10"
-                  aria-label="10 от 10 участници">
-        </progress>
-
-        <div class="sporty-game-card-footer">
-            <span>10 от 10 участници</span>
-            <button type="button" class="sporty-game-details">
-                Виж групата →
-            </button>
-        </div>
-    </article>
-    </div>
-    <a class="sporty-all-groups" asp-controller="Groups" asp-action="Index">
+    <a asp-area=""
+       asp-controller="Groups"
+       asp-action="Index"
+       class="sporty-all-groups">
         Виж всички групи
     </a>
 </section>

@@ -1,23 +1,157 @@
+@using Sporty.Data.Entities
 @model List<Sporty.Data.Entities.Group>
+
 @{
     ViewData["Title"] = "Моите групи";
 }
 
-<section class="sporty-create">
+<section class="sporty-my-groups">
     <h1>Моите групи</h1>
 
-    @foreach (var group in Model)
-    {
-        <div class="sporty-details-card mb-3">
-            <h2 class="h5">@group.Sport.SportName • @group.StartAt.ToString("dd.MM.yyyy HH:mm")</h2>
-            <p>@group.CustomLocation, @group.District?.DistrictName</p>
-            <p class="sporty-details-muted">Участници: @group.Members.Count / @group.MaxMembers</p>
+    <p class="sporty-my-groups-description">
+        Всичките ти игри на едно място.
+    </p>
 
-            <form asp-action="Delete" asp-route-id="@group.GroupId" method="post">
-                <button type="submit" class="btn btn-sm btn-outline-danger">Изтрий</button>
-            </form>
+    <a asp-area=""
+       asp-controller="Groups"
+       asp-action="Create"
+       class="sporty-my-groups-create">
+        Създай група
+    </a>
+
+    <section class="sporty-my-groups-section"
+             aria-labelledby="organized-heading">
+
+        <h2 id="organized-heading">Организирам</h2>
+
+        @if (Model.Count == 0)
+        {
+            <p>Все още нямаш създадени групи.</p>
+        }
+
+        <div class="sporty-games-grid" id="organized-groups">
+
+            @foreach (var group in Model)
+            {
+                var registeredCount = group.Members.Count(
+                    m => m.ParticipantStatus == ParticipantStatus.Registered);
+
+                var statusText = group.Status switch
+                {
+                    GroupStatus.Open => "Отворена",
+                    GroupStatus.Full => "Пълна",
+                    GroupStatus.Confirmed => "Потвърдена",
+                    GroupStatus.Completed => "Приключила",
+                    GroupStatus.Cancelled => "Отменена",
+                    _ => group.Status.ToString()
+                };
+
+                var statusClass = group.Status switch
+                {
+                    GroupStatus.Full => "sporty-game-card-full",
+                    GroupStatus.Confirmed => "sporty-game-card-confirmed",
+                    GroupStatus.Completed => "sporty-game-card-completed",
+                    _ => ""
+                };
+
+                <article class="sporty-game-card @statusClass">
+
+                    <div class="sporty-game-card-header">
+                        <span class="sporty-game-category">
+                            @group.Sport.SportName
+                        </span>
+
+                        <span class="sporty-game-status">
+                            @statusText
+                        </span>
+                    </div>
+
+                    <h3>
+                        @group.Sport.SportName
+                        @if (group.District != null)
+                        {
+                            <span>— @group.District.DistrictName</span>
+                        }
+                    </h3>
+
+                    <p>
+                        @group.StartAt.ToString("dd.MM.yyyy • HH:mm")
+                    </p>
+
+                    <p class="sporty-game-location">
+                        @group.CustomLocation
+                    </p>
+
+                    <p class="sporty-game-limits">
+                        @if (group.MinMembers.HasValue)
+                        {
+                            <span>Минимум @group.MinMembers • </span>
+                        }
+                        Максимум @group.MaxMembers
+                    </p>
+
+                    <progress class="sporty-game-progress"
+                              value="@registeredCount"
+                              max="@group.MaxMembers"
+                              aria-label="@registeredCount от @group.MaxMembers участници">
+                    </progress>
+
+                    <div class="sporty-game-card-footer">
+
+                        <span>
+                            @registeredCount от @group.MaxMembers участници
+                        </span>
+
+                        <button type="button"
+                                class="sporty-game-details"
+                                disabled>
+                            Виж групата →
+                        </button>
+
+                        <form asp-action="Delete"
+                              asp-route-id="@group.GroupId"
+                              method="post">
+                            <button type="submit"
+                                    class="btn btn-sm btn-outline-danger">
+                                Изтрий групата
+                            </button>
+                        </form>
+
+                    </div>
+                </article>
+            }
+
         </div>
-    }
+    </section>
 
-    <a class="sporty-button-primary" asp-action="Create">Създай група</a>
+    <section class="sporty-my-groups-section"
+             aria-labelledby="joined-heading">
+
+        <h2 id="joined-heading">Участвам</h2>
+
+        <div class="sporty-games-grid" id="joined-groups">
+            @* TODO: Свързване с бекенда *@
+        </div>
+    </section>
+
+    <section class="sporty-my-groups-section"
+             aria-labelledby="waiting-heading">
+
+        <h2 id="waiting-heading">В чакащия списък</h2>
+
+        <div class="sporty-games-grid" id="waiting-groups">
+            @* TODO: Свързване с бекенда *@
+        </div>
+    </section>
+
+    <section class="sporty-my-groups-section"
+             aria-labelledby="history-heading">
+
+        <h2 id="history-heading">История</h2>
+
+        <div class="sporty-games-grid" id="history-groups">
+            @* TODO: Свързване с бекенда *@
+        </div>
+    </section>
+
 </section>

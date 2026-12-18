@@ -1,8 +1,11 @@
-﻿namespace Sporty.Services.Groups;
+﻿using Sporty.Data.Entities;
+namespace Sporty.Services.Groups;
 
 public class GroupSearchItem
 {
     public int GroupId { get; set; }
+
+    public GroupStatus Status { get; set; }
 
     public string SportName { get; set; } = string.Empty;
 
