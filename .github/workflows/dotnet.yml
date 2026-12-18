@@ -6,7 +6,8 @@ on:
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is 26.04 now and Playwright 1.52 cannot install Chromium there
+    runs-on: ubuntu-24.04
 
     steps:
     - uses: actions/checkout@v4
@@ -24,3 +25,14 @@ jobs:
       
     - name: Test
       run: dotnet test --no-build --verbosity normal
+
+    # Playwright UI tests: a separate solution in tests/Sporty.E2ETests.
+    # They start Sporty in-process with an in-memory database, so no Postgres is needed.
+    - name: Build E2E tests
+      run: dotnet build tests/Sporty.E2ETests/Sporty.E2ETests.sln
+
+    - name: Install Playwright browser
+      run: pwsh tests/Sporty.E2ETests/Sporty.E2ETests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
+
+    - name: E2E tests
+      run: dotnet test tests/Sporty.E2ETests/Sporty.E2ETests.sln --no-build --verbosity normal

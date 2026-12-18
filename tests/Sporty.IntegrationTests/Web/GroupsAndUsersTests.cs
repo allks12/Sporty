@@ -3,9 +3,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Sporty.Data.Contexts;
 using Sporty.Data.Identity;
-using Sporty.Tests.Infrastructure;
+using Sporty.IntegrationTests.Infrastructure;
 
-namespace Sporty.Tests.Web;
+namespace Sporty.IntegrationTests.Web;
 
 public class GroupsAndUsersTests : IClassFixture<SportyWebApplicationFactory> {
     private const string Password = "Passw0rd!";
@@ -19,6 +19,9 @@ public class GroupsAndUsersTests : IClassFixture<SportyWebApplicationFactory> {
     [Theory]
     [InlineData("/Groups/Create")]
     [InlineData("/Groups/Mine")]
+    [InlineData("/Admin")]
+    [InlineData("/Admin/Users")]
+    [InlineData("/Admin/Groups")]
     public async Task Guest_IsRedirectedToLogin(string url) {
         var client = factory.CreateClientWithoutRedirects();
 
@@ -26,6 +29,7 @@ public class GroupsAndUsersTests : IClassFixture<SportyWebApplicationFactory> {
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("/Identity/Account/Login", response.Headers.Location!.AbsolutePath);
+        Assert.Contains("ReturnUrl=" + Uri.EscapeDataString(url), response.Headers.Location.Query);
     }
 
     [Fact]
@@ -65,15 +69,15 @@ public class GroupsAndUsersTests : IClassFixture<SportyWebApplicationFactory> {
         Assert.False(GroupExists(groupId));
     }
 
+    //Guests are covered by Guest_IsRedirectedToLogin
     [Theory]
+    [InlineData("/Admin")]
     [InlineData("/Admin/Users")]
     [InlineData("/Admin/Groups")]
     public async Task AdminPages_AreForAdminsOnly(string url) {
-        var guest = factory.CreateClientWithoutRedirects();
         var user = await RegisterAsync($"plain-{Guid.NewGuid():N}@sporty.test");
         var admin = await LoginAdminAsync();
 
-        Assert.Equal(HttpStatusCode.Redirect, (await guest.GetAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(url)).StatusCode);
     }

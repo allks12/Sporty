@@ -8,7 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 using Sporty.Data.Contexts;
 using Sporty.Services.Identity;
 
-namespace Sporty.Tests.Infrastructure;
+namespace Sporty.IntegrationTests.Infrastructure;
 
 //Runs the real app with an in-memory database and a fixed clock
 public class SportyWebApplicationFactory : WebApplicationFactory<Program> {

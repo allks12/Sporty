@@ -1,6 +1,6 @@
 using Sporty.Services.Common;
 
-namespace Sporty.Tests.Services;
+namespace Sporty.UnitTests.Services;
 
 public class OperationResultTests {
     [Fact]

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 
-namespace Sporty.Tests.Infrastructure;
+namespace Sporty.IntegrationTests.Infrastructure;
 
 //Helpers for posting MVC forms that are protected with an antiforgery token
 public static partial class FormClient {

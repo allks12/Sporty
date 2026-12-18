@@ -4,16 +4,17 @@ using Sporty.Data.Contexts;
 using Sporty.Data.Entities;
 using Sporty.Services.Common;
 using Sporty.Services.Groups;
-using Sporty.Tests.Infrastructure;
 using Sporty.Services.Notifications;
 
-namespace Sporty.Tests.Services;
+namespace Sporty.UnitTests.Services;
 
 public class GroupServiceTests {
     private const string Organizer = "organizer-id";
     private const string OtherUser = "other-id";
 
-    private static readonly DateOnly Today = DateOnly.FromDateTime(SportyWebApplicationFactory.Now.DateTime);
+    //Fixed clock, so the date-based rules give the same result on every run
+    private static readonly DateTimeOffset Now = new(2026, 11, 8, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateOnly Today = DateOnly.FromDateTime(Now.DateTime);
 
     private static SportyDbContext CreateDb() {
         var options = new DbContextOptionsBuilder<SportyDbContext>()
@@ -26,7 +27,7 @@ public class GroupServiceTests {
     }
 
     private static GroupService CreateService(SportyDbContext db) =>
-        new(db, new FakeTimeProvider(SportyWebApplicationFactory.Now), new NotificationService(db, new FakeTimeProvider(SportyWebApplicationFactory.Now)));
+        new(db, new FakeTimeProvider(Now), new NotificationService(db, new FakeTimeProvider(Now)));
 
     private static CreateGroupInput ValidInput() => new() {
         SportId = 1,
@@ -81,13 +82,16 @@ public class GroupServiceTests {
         Assert.Equal(Organizer, Assert.Single(groups).OrganizerId);
     }
 
-    [Fact]
-    public async Task Delete_ByOrganizer_RemovesGroupAndMembers() {
+    //The organizer may delete their own group, an admin may delete any group
+    [Theory]
+    [InlineData(Organizer, false)]
+    [InlineData("admin-id", true)]
+    public async Task Delete_ByOrganizerOrAdmin_RemovesGroupAndMembers(string userId, bool isAdmin) {
         using var db = CreateDb();
         var service = CreateService(db);
         var created = await service.CreateAsync(Organizer, ValidInput());
 
-        var result = await service.DeleteAsync(created.Value, Organizer, isAdmin: false);
+        var result = await service.DeleteAsync(created.Value, userId, isAdmin);
 
         Assert.True(result.Succeeded);
         Assert.Empty(db.Groups);
@@ -104,18 +108,6 @@ public class GroupServiceTests {
 
         Assert.Equal(ErrorCode.Forbidden, result.ErrorCode);
         Assert.Single(db.Groups);
-    }
-
-    [Fact]
-    public async Task Delete_ByAdmin_RemovesAnyGroup() {
-        using var db = CreateDb();
-        var service = CreateService(db);
-        var created = await service.CreateAsync(Organizer, ValidInput());
-
-        var result = await service.DeleteAsync(created.Value, "admin-id", isAdmin: true);
-
-        Assert.True(result.Succeeded);
-        Assert.Empty(db.Groups);
     }
 
     [Fact]

@@ -22,9 +22,9 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\Sporty.Data\Sporty.Data.csproj" />
-      <ProjectReference Include="..\Sporty.Web\Sporty.Web.csproj" />
-      <ProjectReference Include="..\Sporty.Services\Sporty.Services.csproj" />
+      <ProjectReference Include="..\..\Sporty.Data\Sporty.Data.csproj" />
+      <ProjectReference Include="..\..\Sporty.Web\Sporty.Web.csproj" />
+      <ProjectReference Include="..\..\Sporty.Services\Sporty.Services.csproj" />
     </ItemGroup>
 
 </Project>
