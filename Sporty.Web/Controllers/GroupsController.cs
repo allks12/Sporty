@@ -148,7 +148,7 @@ public class GroupsController : Controller
 
             if (result.Succeeded)
             {
-                return RedirectToAction("Index", "MyGroups");
+                return RedirectToAction(nameof(Mine));
             }
 
             foreach (var error in result.Errors)
@@ -177,11 +177,11 @@ public class GroupsController : Controller
                 ? "Включен си в чакащия списък на групата"
                 : "Успешно се включи в групата";
             
-            return RedirectToAction("Index", "MyGroups");
+            return RedirectToAction(nameof(Mine));
         }
 
         TempData["ErrorMessage"] = result.Errors.FirstOrDefault() ?? "Неуспешно включване в групата";
-        return RedirectToAction("Index", "MyGroups");
+        return RedirectToAction(nameof(Mine));
     }
     
     [Authorize]
@@ -200,19 +200,21 @@ public class GroupsController : Controller
                 ? "Напусна групата. Първият от чакащия списък беше преместен като участник."
                 : "Успешно напусна групата.";
 
-            return RedirectToAction("Index", "MyGroups");
+            return RedirectToAction(nameof(Mine));
         }
 
         TempData["ErrorMessage"] = result.Errors.FirstOrDefault() ?? "Неуспешно напускане на групата.";
-        return RedirectToAction("Index", "MyGroups");
+        return RedirectToAction(nameof(Mine));
     }
 
     [Authorize]
     [HttpGet]
     public async Task<IActionResult> Mine()
     {
-        var groups = await _groupService.ListByOrganizerAsync(
-            _userManager.GetUserId(User)!);
+        var userId = _userManager.GetUserId(User)!;
+        var groups = await _groupService.ListForUserAsync(userId);
+
+        ViewBag.CurrentUserId = userId;
 
         return View(groups);
     }
@@ -229,7 +231,7 @@ public class GroupsController : Controller
         {
             ErrorCode.NotFound => NotFound(),
             ErrorCode.Forbidden => Forbid(),
-            _ => RedirectToAction("Index", "MyGroups")
+            _ => RedirectToAction(nameof(Mine))
         };
     }
 

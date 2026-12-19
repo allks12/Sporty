@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Sporty.Data.Contexts;
 using Sporty.Data.Entities;
 using Sporty.Web.Models;
-using Sporty.Data.Entities;
 using Sporty.Services.Groups;
 
 namespace Sporty.Web.Controllers;

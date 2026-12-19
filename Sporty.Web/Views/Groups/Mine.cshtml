@@ -3,6 +3,40 @@
 
 @{
     ViewData["Title"] = "Моите групи";
+
+    var currentUserId = (string)ViewBag.CurrentUserId;
+
+    var nowSofia = TimeZoneInfo.ConvertTime(
+        DateTimeOffset.UtcNow,
+        TimeZoneInfo.FindSystemTimeZoneById("Europe/Sofia")
+    ).DateTime;
+
+    var historyGroups = Model
+        .Where(g => g.Status == GroupStatus.Completed ||
+                    g.Status == GroupStatus.Cancelled ||
+                    g.StartAt <= nowSofia)
+        .ToList();
+
+    var organizedGroups = Model
+        .Where(g => g.OrganizerId == currentUserId &&
+                    !historyGroups.Contains(g))
+        .ToList();
+
+    var joinedGroups = Model
+        .Where(g => g.OrganizerId != currentUserId &&
+                    !historyGroups.Contains(g) &&
+                    g.Members.Any(m =>
+                        m.UserId == currentUserId &&
+                        m.ParticipantStatus == ParticipantStatus.Registered))
+        .ToList();
+
+    var waitingGroups = Model
+        .Where(g => g.OrganizerId != currentUserId &&
+                    !historyGroups.Contains(g) &&
+                    g.Members.Any(m =>
+                        m.UserId == currentUserId &&
+                        m.ParticipantStatus == ParticipantStatus.Waitlisted))
+        .ToList();
 }
 
 <section class="sporty-my-groups">
@@ -24,14 +58,14 @@
 
         <h2 id="organized-heading">Организирам</h2>
 
-        @if (Model.Count == 0)
+        @if (organizedGroups.Count == 0)
         {
             <p>Все още нямаш създадени групи.</p>
         }
 
         <div class="sporty-games-grid" id="organized-groups">
 
-            @foreach (var group in Model)
+            @foreach (var group in organizedGroups)
             {
                 var registeredCount = group.Members.Count(
                     m => m.ParticipantStatus == ParticipantStatus.Registered);
@@ -125,33 +159,172 @@
     </section>
 
     <section class="sporty-my-groups-section"
-             aria-labelledby="joined-heading">
+         aria-labelledby="joined-heading">
 
-        <h2 id="joined-heading">Участвам</h2>
+    <h2 id="joined-heading">Участвам</h2>
 
-        <div class="sporty-games-grid" id="joined-groups">
-            @* TODO: Свързване с бекенда *@
-        </div>
-    </section>
+    <div class="sporty-games-grid" id="joined-groups">
+
+        @if (!joinedGroups.Any())
+        {
+            <p>Все още не участваш в други групи.</p>
+        }
+
+        @foreach (var group in joinedGroups)
+        {
+            var registeredCount = group.Members.Count(
+                m => m.ParticipantStatus == ParticipantStatus.Registered);
+
+            <article class="sporty-game-card">
+
+                <h3>
+                    @group.Sport.SportName
+                    @if (group.District != null)
+                    {
+                        <span>— @group.District.DistrictName</span>
+                    }
+                </h3>
+
+                <p>@group.StartAt.ToString("dd.MM.yyyy • HH:mm")</p>
+
+                <p>@group.CustomLocation</p>
+
+                <p>
+                    @registeredCount от @group.MaxMembers участници
+                </p>
+
+                <a asp-action="Details"
+                   asp-route-id="@group.GroupId"
+                   class="sporty-game-details">
+                    Виж групата →
+                </a>
+
+                <form asp-action="Leave"
+                      asp-route-id="@group.GroupId"
+                      method="post">
+                    <button type="submit"
+                            class="btn btn-sm btn-outline-danger">
+                        Напусни групата
+                    </button>
+                </form>
+
+            </article>
+        }
+
+    </div>
+</section>
 
     <section class="sporty-my-groups-section"
-             aria-labelledby="waiting-heading">
+         aria-labelledby="waiting-heading">
 
-        <h2 id="waiting-heading">В чакащия списък</h2>
+    <h2 id="waiting-heading">В чакащия списък</h2>
 
-        <div class="sporty-games-grid" id="waiting-groups">
-            @* TODO: Свързване с бекенда *@
-        </div>
-    </section>
+    <div class="sporty-games-grid" id="waiting-groups">
 
-    <section class="sporty-my-groups-section"
-             aria-labelledby="history-heading">
+        @if (!waitingGroups.Any())
+        {
+            <p>В момента не чакаш място в друга група.</p>
+        }
 
-        <h2 id="history-heading">История</h2>
+        @foreach (var group in waitingGroups)
+        {
+            var registeredCount = group.Members.Count(
+                m => m.ParticipantStatus == ParticipantStatus.Registered);
 
-        <div class="sporty-games-grid" id="history-groups">
-            @* TODO: Свързване с бекенда *@
-        </div>
-    </section>
+            <article class="sporty-game-card">
+
+                <h3>
+                    @group.Sport.SportName
+                    @if (group.District != null)
+                    {
+                        <span>— @group.District.DistrictName</span>
+                    }
+                </h3>
+
+                <p>@group.StartAt.ToString("dd.MM.yyyy • HH:mm")</p>
+
+                <p>@group.CustomLocation</p>
+
+                <p>
+                    @registeredCount от @group.MaxMembers участници
+                </p>
+
+                <a asp-action="Details"
+                   asp-route-id="@group.GroupId"
+                   class="sporty-game-details">
+                    Виж групата →
+                </a>
+
+                <form asp-action="Leave"
+                      asp-route-id="@group.GroupId"
+                      method="post">
+                    <button type="submit"
+                            class="btn btn-sm btn-outline-danger">
+                        Напусни чакащия списък
+                    </button>
+                </form>
+
+            </article>
+        }
+
+    </div>
+</section>
+
+    <<section class="sporty-my-groups-section"
+         aria-labelledby="history-heading">
+
+    <h2 id="history-heading">История</h2>
+
+    <div class="sporty-games-grid" id="history-groups">
+
+        @if (!historyGroups.Any())
+        {
+            <p>Все още нямаш приключили или отменени групи.</p>
+        }
+
+        @foreach (var group in historyGroups)
+        {
+            var statusText = group.Status switch
+            {
+                GroupStatus.Completed => "Приключила",
+                GroupStatus.Cancelled => "Отменена",
+                _ => "Минала"
+            };
+
+            <article class="sporty-game-card sporty-game-card-completed">
+
+                <div class="sporty-game-card-header">
+                    <span class="sporty-game-category">
+                        @group.Sport.SportName
+                    </span>
+
+                    <span class="sporty-game-status">
+                        @statusText
+                    </span>
+                </div>
+
+                <h3>
+                    @group.Sport.SportName
+                    @if (group.District != null)
+                    {
+                        <span>— @group.District.DistrictName</span>
+                    }
+                </h3>
+
+                <p>@group.StartAt.ToString("dd.MM.yyyy • HH:mm")</p>
+
+                <p>@group.CustomLocation</p>
+
+                <a asp-action="Details"
+                   asp-route-id="@group.GroupId"
+                   class="sporty-game-details">
+                    Виж групата →
+                </a>
+
+            </article>
+        }
+
+    </div>
+</section>
 
 </section>
