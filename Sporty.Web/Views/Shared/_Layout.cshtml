@@ -58,6 +58,21 @@ if(User.Identity?.IsAuthenticated == true) {
                             Търсене
                         </a>
 
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <a class="nav-link text-white"
+                               asp-area=""
+                               asp-controller="Notifications"
+                               asp-action="Index">
+                                Известия
+
+                                @if (unreadNotificationCount > 0)
+                                {
+                                    <span class="badge rounded-pill bg-danger ms-1">@unreadNotificationCount</span>
+                                }
+                            </a>
+                        }
+
                         <partial name="_LoginPartial" />
                     </div>
                 </div>

@@ -5,6 +5,11 @@
     ViewData["Title"] = "Детайли за групата";
 
     var group = Model;
+    var currentUserId = User.FindFirst(
+        System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var isOrganizer = group.OrganizerId == currentUserId;
+    var isMember = group.Members.Any(m =>
+        m.UserId == currentUserId);
     var venue = group.TimeSlot?.Venue ?? group.Venue;
     var startAt = group.TimeSlot?.StartAt ?? group.StartAt;
     var endAt = group.TimeSlot?.EndAt;
@@ -71,10 +76,13 @@
         <p class="sporty-details-muted">
             Организатор: @(group.Organizer?.Name ?? "Неизвестен")
         </p>
-            Изисква се четен брой играчи.
-        </p>
 
-    </div>
+        @if (group.RequireEvenPlayerCount)
+        {
+            <p class="sporty-details-muted">
+                Изисква се четен брой играчи.
+            </p>
+        }
 
         <p class="sporty-details-muted">
             Минимум: @(group.MinMembers?.ToString() ?? "—")
@@ -147,6 +155,55 @@
     }
     </div>
 
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success">
+        @successMessage
+    </div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <div class="alert alert-danger">
+        @errorMessage
+    </div>
+}
+
+@if (User.Identity?.IsAuthenticated == true &&
+     group.OrganizerId == User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value &&
+     group.Status is not (GroupStatus.Cancelled or GroupStatus.Completed))
+{
+    <div class="sporty-details-card">
+        <h2>Покани играч</h2>
+
+        <form asp-controller="Groups"
+              asp-action="Invite"
+              asp-route-id="@group.GroupId"
+              method="post">
+
+            @Html.AntiForgeryToken()
+
+            <div class="mb-3">
+                <label for="invitedEmail" class="form-label">
+                    Имейл на играча
+                </label>
+
+                <input type="email"
+                       id="invitedEmail"
+                       name="invitedEmail"
+                       class="form-control"
+                       placeholder="Въведи имейл"
+                       maxlength="256"
+                       required />
+            </div>
+
+            <button type="submit" class="sporty-details-join">
+                Изпрати покана
+            </button>
+        </form>
+    </div>
+}
+
     <div class="sporty-details-weather">
         <p class="sporty-details-weather-label">ВРЕМЕТО ЗА ИГРАТА</p>
         <h2>Прогнозата е недостъпна</h2>
@@ -154,7 +211,8 @@
         <p class="sporty-details-muted">Опитай отново по-късно.</p>
     </div>
 
-    @if (group.Status is GroupStatus.Open or GroupStatus.Full)
+    @if (!isOrganizer && !isMember &&
+     (group.Status is GroupStatus.Open or GroupStatus.Full))
     {
         <form asp-controller="Groups"
               asp-action="Join"

@@ -19,6 +19,7 @@ public class GroupsController : Controller
     private readonly IGroupService _groupService;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IGeocodingService _geocodingService;
+    private readonly IGroupInvitationService _invitationService;
     private readonly SportyDbContext _db;
 
     public GroupsController(
@@ -26,13 +27,14 @@ public class GroupsController : Controller
         IGroupService groupService,
         UserManager<ApplicationUser> userManager,
         IGeocodingService geocodingService,
-        SportyDbContext db)
+        SportyDbContext db, IGroupInvitationService invitationService)
     {
         _searchService = searchService;
         _groupService = groupService;
         _userManager = userManager;
         _geocodingService = geocodingService;
         _db = db;
+        _invitationService = invitationService;
     }
 
     [HttpGet]
@@ -296,5 +298,49 @@ public class GroupsController : Controller
         }
 
         return View(group);
+    }
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Invite(
+    int id,
+    string? invitedEmail,
+    CancellationToken cancellationToken)
+    {
+        var userId = _userManager.GetUserId(User)!;
+        var group = await _groupService.GetByIdAsync(id);
+
+        if (group is null)
+        {
+            return NotFound();
+        }
+
+        if (group.OrganizerId != userId)
+        {
+            return Forbid();
+        }
+
+        if (string.IsNullOrWhiteSpace(invitedEmail))
+        {
+            TempData["ErrorMessage"] = "Въведи имейл.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var result = await _invitationService.InviteByEmailAsync(
+            id,
+            userId,
+            invitedEmail,
+            cancellationToken);
+
+        if (result.Succeeded)
+        {
+            TempData["SuccessMessage"] = "Поканата е изпратена успешно.";
+        }
+        else
+        {
+            TempData["ErrorMessage"] = result.Errors.FirstOrDefault();
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
     }
 }
