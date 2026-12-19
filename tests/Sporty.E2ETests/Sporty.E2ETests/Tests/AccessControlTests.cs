@@ -68,6 +68,38 @@ public class AccessControlTests : BaseTest
         await Page.GotoAsync($"{BaseUrl}/Groups/Details/{groupId}");
 
         await Expect(Page.Locator("body")).Not.ToContainTextAsync(phone);
+        await Expect(Page.Locator(".sporty-contacts-hidden").First).ToHaveTextAsync("За да видиш контактите, трябва да си член на групата.");
+        await Expect(Page.Locator(".sporty-participant-contacts")).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task GroupDetails_AsUserOutsideTheGroup_DoesNotShowParticipantContacts()
+    {
+        const string phone = "0899 333 444";
+        var organizer = await Seeder.CreateUserAsync("Организатор С Телефон", phone: phone);
+        var groupId = await Seeder.CreateGroupAsync(organizer.Id, TestDataSeeder.UniqueFutureDate().ToDateTime(new TimeOnly(18, 0)));
+        await LoginAsNewUserAsync("Външен Потребител");
+
+        await Page.GotoAsync($"{BaseUrl}/Groups/Details/{groupId}");
+
+        await Expect(Page.Locator("body")).Not.ToContainTextAsync(phone);
+        await Expect(Page.Locator(".sporty-contacts-hidden").First).ToHaveTextAsync("За да видиш контактите, трябва да си член на групата.");
+        await Expect(Page.Locator(".sporty-participant-contacts")).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task GroupDetails_AsMemberOfTheGroup_ShowsParticipantContacts()
+    {
+        const string phone = "0899 555 666";
+        var organizer = await Seeder.CreateUserAsync("Организатор С Телефон", phone: phone);
+        var member = await Seeder.CreateUserAsync("Участник");
+        var groupId = await Seeder.CreateGroupAsync(organizer.Id, TestDataSeeder.UniqueFutureDate().ToDateTime(new TimeOnly(18, 0)), joinedUserId: member.Id);
+        await LoginAsAsync(member);
+
+        await Page.GotoAsync($"{BaseUrl}/Groups/Details/{groupId}");
+
+        await Expect(Page.Locator(".sporty-participant-contacts")).ToContainTextAsync(phone);
+        await Expect(Page.Locator(".sporty-contacts-hidden")).ToHaveCountAsync(0);
     }
 
     [TestCase("/")]

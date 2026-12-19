@@ -22,6 +22,9 @@
         .Where(m => m.ParticipantStatus == ParticipantStatus.Waitlisted)
         .ToList();
 
+    //Contacts are only for the org  and the people who are in the group
+    var canSeeContacts = isOrganizer || registeredMembers.Any(m => m.UserId == currentUserId);
+
     var statusLabel = group.Status switch
     {
         GroupStatus.Open => "Отворена",
@@ -100,7 +103,13 @@
                 <div class="sporty-participant">
                     <strong>@member.User.Name</strong>
 
-                    @if (member.User.Contacts.Any())
+                    @if (!canSeeContacts)
+                    {
+                        <p class="sporty-details-muted sporty-contacts-hidden">
+                            За да видиш контактите, трябва да си член на групата.
+                        </p>
+                    }
+                    else if (member.User.Contacts.Any())
                     {
                         <ul class="sporty-participant-contacts">
                             @foreach (var contact in member.User.Contacts)
@@ -135,7 +144,13 @@
             <div class="sporty-participant">
                 <strong>@member.User.Name</strong>
 
-                @if (member.User.Contacts.Any())
+                @if (!canSeeContacts)
+                {
+                    <p class="sporty-details-muted sporty-contacts-hidden">
+                        За да видиш контактите, трябва да си член на групата.
+                    </p>
+                }
+                else if (member.User.Contacts.Any())
                 {
                     <ul class="sporty-participant-contacts">
                         @foreach (var contact in member.User.Contacts)

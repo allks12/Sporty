@@ -69,10 +69,15 @@ public class TestDataSeeder
         int minMembers = 2,
         int maxMembers = 10,
         int extraMembers = 0,
-        GroupStatus status = GroupStatus.Open)
+        GroupStatus status = GroupStatus.Open,
+        string? joinedUserId = null)
     {
         //Real accounts, because a user can be in a group only once
         var memberIds = new List<string> { organizerId };
+        if (joinedUserId is not null)
+        {
+            memberIds.Add(joinedUserId);
+        }
         for (var i = 0; i < extraMembers; i++)
         {
             memberIds.Add((await CreateUserAsync($"Member {i + 1}")).Id);
