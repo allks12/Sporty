@@ -136,11 +136,13 @@
                             @registeredCount от @group.MaxMembers участници
                         </span>
 
-                        <button type="button"
-                                class="sporty-game-details"
-                                disabled>
+                        <a asp-area=""
+                           asp-controller="Groups"
+                           asp-action="Details"
+                           asp-route-id="@group.GroupId"
+                           class="sporty-game-details">
                             Виж групата →
-                        </button>
+                        </a>
 
                         <form asp-action="Delete"
                               asp-route-id="@group.GroupId"
