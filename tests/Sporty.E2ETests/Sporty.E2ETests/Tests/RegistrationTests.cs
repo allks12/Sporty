@@ -56,6 +56,18 @@ public class RegistrationTests : BaseTest
         await Expect(registerPage.Header.LoginLink).ToBeVisibleAsync();
     }
 
+    [Test]
+    public async Task Register_WithoutContact_ShowsContactErrorAndCreatesNoUser()
+    {
+        var email = TestDataSeeder.UniqueEmail("nocontact");
+        var registerPage = await (await RegisterPage.OpenAsync(Page, BaseUrl))
+            .RegisterExpectingErrorsAsync("Иван", email, "Sporty123!", withContact: false);
+
+        await Expect(registerPage.SummaryErrors).ToContainTextAsync(["Добави поне един контакт."]);
+        await Expect(registerPage.Heading).ToHaveTextAsync("Регистрация");
+        Assert.That(await Seeder.UserExistsAsync(email), Is.False);
+    }
+
     [TestCase(null, "Different123!", "ConfirmPassword", TestName = "Register_WithMismatchedPasswords_ShowsConfirmPasswordError")]
     [TestCase("not-an-email", null, "Email", TestName = "Register_WithInvalidEmail_ShowsEmailError")]
     public async Task Register_WithInvalidField_ShowsErrorNextToIt(string? email, string? confirmPassword, string field)

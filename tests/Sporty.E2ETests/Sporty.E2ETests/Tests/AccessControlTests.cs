@@ -1,4 +1,5 @@
 using Sporty.E2ETests.Pages;
+using Sporty.E2ETests.TestData;
 
 namespace Sporty.E2ETests.Tests;
 
@@ -54,6 +55,19 @@ public class AccessControlTests : BaseTest
         await Page.GotoAsync(BaseUrl + MyGroupsPage.Path);
 
         await Expect(new LoginPage(Page).Heading).ToHaveTextAsync("Вход");
+    }
+
+    //Contacts are for the people in the group, a guest may see the group but not the phone numbers
+    [Test]
+    public async Task GroupDetails_AsGuest_DoesNotShowParticipantContacts()
+    {
+        const string phone = "0899 111 222";
+        var organizer = await Seeder.CreateUserAsync("Организатор С Телефон", phone: phone);
+        var groupId = await Seeder.CreateGroupAsync(organizer.Id, TestDataSeeder.UniqueFutureDate().ToDateTime(new TimeOnly(18, 0)));
+
+        await Page.GotoAsync($"{BaseUrl}/Groups/Details/{groupId}");
+
+        await Expect(Page.Locator("body")).Not.ToContainTextAsync(phone);
     }
 
     [TestCase("/")]
