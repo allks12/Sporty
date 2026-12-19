@@ -1,8 +1,12 @@
-﻿@model IEnumerable<Sporty.Data.Entities.Notification>
+﻿@using Sporty.Data.Entities
+@model IEnumerable<Sporty.Data.Entities.Notification>
 
 @{
     ViewData["Title"] = "Известия";
     var unreadCount = (int)ViewBag.UnreadCount;
+    var pendingInvitations =
+       ViewBag.PendingInvitations as List<GroupInvitation>
+       ?? new List<GroupInvitation>();
 }
 
 <section class="sporty-notifications">
@@ -12,7 +16,74 @@
         @unreadCount непрочетени
     </p>
 
-    @if(!Model.Any()) {
+    @if (TempData["SuccessMessage"] is string successMessage)
+    {
+        <div class="alert alert-success">
+            @successMessage
+        </div>
+    }
+
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="alert alert-danger">
+            @errorMessage
+        </div>
+    }
+
+    @if (pendingInvitations.Any())
+    {
+        <h2 class="mt-4 mb-3">Покани за групи</h2>
+
+        <ul class="sporty-notifications-list mb-4">
+            @foreach (var invitation in pendingInvitations)
+            {
+                <li>
+                    <article class="sporty-notification">
+                        <h2>Покана за група</h2>
+
+                        <p>
+                            @invitation.InvitedByUser.Name
+                            те кани да участваш в група за
+                            @invitation.Group.Sport.SportName.
+                        </p>
+
+                        <a asp-controller="Groups"
+                           asp-action="Details"
+                           asp-route-id="@invitation.GroupId"
+                           class="sporty-game-details text-decoration-none">
+                            Виж групата →
+                        </a>
+
+                        <form asp-controller="Notifications"
+                              asp-action="Respond"
+                              asp-route-id="@invitation.GroupInvitationId"
+                              method="post"
+                              class="d-flex gap-2 mt-3">
+
+                            @Html.AntiForgeryToken()
+
+                            <button type="submit"
+                                    name="accept"
+                                    value="true"
+                                    class="btn btn-success">
+                                Приеми
+                            </button>
+
+                            <button type="submit"
+                                    name="accept"
+                                    value="false"
+                                    class="btn btn-outline-danger">
+                                Откажи
+                            </button>
+                        </form>
+                    </article>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (!Model.Any() && !pendingInvitations.Any())
+    {
         <partial name="_EmptyState" />
     }
     else {
