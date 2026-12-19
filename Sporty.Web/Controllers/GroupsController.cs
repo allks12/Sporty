@@ -118,6 +118,11 @@ public class GroupsController : Controller
             ModelState.AddModelError(nameof(input.TimeSlotId), "Избери игрище.");
         }
 
+        if(isCustom && string.IsNullOrWhiteSpace(input.CustomLocation))
+        {
+            ModelState.AddModelError(nameof(input.CustomLocation), "Въведи локация.");
+        }
+
         if(isCustom && !input.DistrictId.HasValue)
         {
             ModelState.AddModelError(nameof(input.DistrictId), "Избери район.");
