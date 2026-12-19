@@ -25,6 +25,21 @@ public class ResponsiveLayoutTests : BaseTest
         Assert.That(await new HomePage(Page).HasNoHorizontalScrollAsync(), Is.True, $"{path} is wider than 360px.");
     }
 
+    
+    [Test]
+    public async Task HomePage_WithLongAddressWithoutSpaces_At360px_HasNoHorizontalScroll()
+    {
+        var organizer = await Seeder.CreateUserAsync();
+        await Seeder.CreateGroupAsync(organizer.Id, DateTime.Today.AddDays(1).AddHours(10),
+            location: "ЮженПаркСофияИгрищеНомерЕдноДоФонтанаСРозите");
+
+        await Page.GotoAsync(BaseUrl);
+
+        Assert.That(await new HomePage(Page).HasNoHorizontalScrollAsync(), Is.True, "A long address makes the home page wider than 360px.");
+        await new HomePage(Page).MobileNav.ClickSearchAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex("/Groups$"));
+    }
+
     [TestCase(CreateGroupPage.Path)]
     [TestCase(MyGroupsPage.Path)]
     public async Task UserPage_At360px_HasNoHorizontalScroll(string path)

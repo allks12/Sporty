@@ -138,6 +138,8 @@ body {
 
 .sporty-game-card {
     max-width: 420px;
+    min-width: 0;
+    overflow-wrap: anywhere;
     padding: 20px;
     background-color: #ffffff;
     border: 1px solid #dfe8e1;
