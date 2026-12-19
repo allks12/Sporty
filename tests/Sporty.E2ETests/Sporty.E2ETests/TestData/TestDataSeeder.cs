@@ -32,7 +32,7 @@ public class TestDataSeeder
 
     public static string UniqueEmail(string prefix = "pw") => $"{prefix}-{Guid.NewGuid():N}@sporty.test";
 
-    public async Task<TestUser> CreateUserAsync(string name = "Playwright Tester", string? email = null, string password = DefaultPassword)
+    public async Task<TestUser> CreateUserAsync(string name = "Playwright Tester", string? email = null, string password = DefaultPassword, string? phone = null)
     {
         email ??= UniqueEmail();
 
@@ -49,6 +49,13 @@ public class TestDataSeeder
         };
         EnsureSucceeded(await userManager.CreateAsync(user, password));
         EnsureSucceeded(await userManager.AddToRoleAsync(user, AppRoles.User));
+
+        if (phone is not null)
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SportyDbContext>();
+            db.UserContacts.Add(new UserContact { UserId = user.Id, ContactType = "Phone", ContactValue = phone });
+            await db.SaveChangesAsync();
+        }
 
         return new TestUser(user.Id, name, email, password);
     }

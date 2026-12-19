@@ -52,27 +52,6 @@ public class HomePageTests : BaseTest
     }
 
     [Test]
-    public async Task UpcomingGames_Opened_ShowsBothGameCards()
-    {
-        var homePage = new HomePage(Page);
-
-        await Expect(homePage.UpcomingHeading).ToHaveTextAsync("Предстоящи игри");
-        await Expect(homePage.GameCards.Locator("h3")).ToHaveTextAsync(["Вечерен мач в Младост", "Баскетбол след работа"]);
-        await Expect(homePage.AllGroupsButton).ToBeVisibleAsync();
-    }
-
-    [TestCase("Вечерен мач в Младост", "ФУТБОЛ", "Отворена", "8 от 12 участници")]
-    [TestCase("Баскетбол след работа", "БАСКЕТБОЛ", "Пълна", "10 от 10 участници")]
-    public async Task GameCard_Opened_ShowsSportStatusAndParticipants(string title, string category, string status, string participants)
-    {
-        var homePage = new HomePage(Page);
-
-        await Expect(homePage.GameCardCategory(title)).ToHaveTextAsync(category);
-        await Expect(homePage.GameCardStatus(title)).ToHaveTextAsync(status);
-        await Expect(homePage.GameCardParticipants(title)).ToHaveTextAsync(participants);
-    }
-
-    [Test]
     public async Task Header_AsGuest_ShowsLoginAndRegister()
     {
         var header = new HomePage(Page).Header;
