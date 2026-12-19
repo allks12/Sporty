@@ -17,7 +17,7 @@ namespace Sporty.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.4")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
@@ -368,6 +368,48 @@ namespace Sporty.Data.Migrations
                     b.ToTable("Groups");
                 });
 
+            modelBuilder.Entity("Sporty.Data.Entities.GroupInvitation", b =>
+                {
+                    b.Property<int>("GroupInvitationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("GroupInvitationId"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("GroupId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("InvitedByUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("InvitedUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("RespondedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Pending");
+
+                    b.HasKey("GroupInvitationId");
+
+                    b.HasIndex("GroupId");
+
+                    b.HasIndex("InvitedByUserId");
+
+                    b.HasIndex("InvitedUserId");
+
+                    b.ToTable("GroupInvitations");
+                });
+
             modelBuilder.Entity("Sporty.Data.Entities.GroupMember", b =>
                 {
                     b.Property<int>("GroupMemberId")
@@ -561,6 +603,35 @@ namespace Sporty.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_TimeSlots_EndAfterStart", "\"EndAt\" > \"StartAt\"");
                         });
+                });
+
+            modelBuilder.Entity("Sporty.Data.Entities.UserContact", b =>
+                {
+                    b.Property<int>("UserContactId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("UserContactId"));
+
+                    b.Property<string>("ContactType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ContactValue")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("UserContactId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserContacts");
                 });
 
             modelBuilder.Entity("Sporty.Data.Entities.Venue", b =>
@@ -788,6 +859,33 @@ namespace Sporty.Data.Migrations
                     b.Navigation("Venue");
                 });
 
+            modelBuilder.Entity("Sporty.Data.Entities.GroupInvitation", b =>
+                {
+                    b.HasOne("Sporty.Data.Entities.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Sporty.Data.Identity.ApplicationUser", "InvitedByUser")
+                        .WithMany()
+                        .HasForeignKey("InvitedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sporty.Data.Identity.ApplicationUser", "InvitedUser")
+                        .WithMany()
+                        .HasForeignKey("InvitedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+
+                    b.Navigation("InvitedByUser");
+
+                    b.Navigation("InvitedUser");
+                });
+
             modelBuilder.Entity("Sporty.Data.Entities.GroupMember", b =>
                 {
                     b.HasOne("Sporty.Data.Entities.Group", "Group")
@@ -827,6 +925,17 @@ namespace Sporty.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Venue");
+                });
+
+            modelBuilder.Entity("Sporty.Data.Entities.UserContact", b =>
+                {
+                    b.HasOne("Sporty.Data.Identity.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Sporty.Data.Entities.Venue", b =>

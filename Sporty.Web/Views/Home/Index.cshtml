@@ -41,7 +41,6 @@
         </a>
     </div>
 </section>
-
 <section class="sporty-upcoming">
     <h2>Предстоящи игри</h2>
     <p class="sporty-upcoming-description">
@@ -50,27 +49,33 @@
 
     @if (Model.UpcomingGames.Count == 0)
     {
-        <p>В момента няма предстоящи игри.</p>
+        <p>В момента няма предстоящи игри. Бъди първият, който ще създаде група!</p>
     }
     else
     {
         <div class="sporty-games-grid">
             @foreach (var game in Model.UpcomingGames)
             {
-                var localStart = game.StartAt.ToLocalTime();
-                var datePart = localStart.ToString("d MMM", bgCulture);
+                var datePart = game.StartAt.ToString("d MMM", bgCulture);
                 var timePart = game.EndAt.HasValue
-                    ? $"{localStart:HH:mm}–{game.EndAt.Value.ToLocalTime():HH:mm}"
-                    : localStart.ToString("HH:mm");
+                    ? $"{game.StartAt:HH:mm}–{game.EndAt.Value:HH:mm}"
+                    : game.StartAt.ToString("HH:mm");
 
                 var sportLower = game.SportName.ToLowerInvariant();
+
                 string? iconPath = sportLower.Contains("футбол")
                     ? "~/images/sport-football.svg"
                     : sportLower.Contains("баскетбол")
                         ? "~/images/sport-basketball.svg"
-                        : null;
+                        : sportLower.Contains("волейбол")
+                            ? "~/images/sport-volleyball.svg"
+                            : null;
 
-                <article class="sporty-game-card @(game.IsFull ? "sporty-game-card-full" : string.Empty)">
+                var cardClass = game.IsFull
+                    ? "sporty-game-card-full"
+                    : string.Empty;
+
+                <article class="sporty-game-card @cardClass">
                     <div class="sporty-game-card-header">
                         <span class="sporty-game-category">
                             @if (iconPath is not null)
@@ -80,15 +85,20 @@
                             }
                             @game.SportName.ToUpperInvariant()
                         </span>
+
                         <span class="sporty-game-status">@game.StatusText</span>
                     </div>
 
                     <h3>@game.Title</h3>
 
                     <p>@datePart • @timePart</p>
+
                     <p class="sporty-game-location">@game.LocationLabel</p>
+
                     <p class="sporty-game-limits">
-                        @(game.MinMembers.HasValue ? $"Минимум {game.MinMembers} • Максимум {game.MaxMembers}" : $"Максимум {game.MaxMembers}")
+                        @(game.MinMembers.HasValue
+                            ? $"Минимум {game.MinMembers} • Максимум {game.MaxMembers}"
+                            : $"Максимум {game.MaxMembers}")
                     </p>
 
                     <progress class="sporty-game-progress"
@@ -99,9 +109,11 @@
 
                     <div class="sporty-game-card-footer">
                         <span>@game.RegisteredCount от @game.MaxMembers участници</span>
+
                         <a asp-area=""
                            asp-controller="Groups"
-                           asp-action="Index"
+                           asp-action="Details"
+                           asp-route-id="@game.GroupId"
                            class="sporty-game-details">
                             Виж групата →
                         </a>

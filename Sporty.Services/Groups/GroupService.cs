@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Sporty.Data.Contexts;
 using Sporty.Data.Entities;
@@ -11,6 +12,8 @@ public interface IGroupService {
     Task<OperationResult<ParticipantStatus>> JoinAsync(int groupId, string userId, CancellationToken cancellationToken = default);
     Task<OperationResult<ParticipantStatus?>> LeaveAsync(int groupId, string userId, CancellationToken cancellationToken = default);
     Task<List<Group>> ListByOrganizerAsync(string userId);
+    Task<List<Group>> ListForUserAsync(string userId);
+    Task<Group?> GetByIdAsync(int groupId);
     Task<List<Group>> ListAllAsync();
     Task<OperationResult<int>> DeleteAsync(int groupId, string userId, bool isAdmin, string? reason = null);
     Task<OperationResult<int>> CreateForTimeSlotAsync(
@@ -189,7 +192,7 @@ public class GroupService : IGroupService {
 
         var now = GetCurrentBulgarianTime();
 
-        if (group.Status is GroupStatus.Cancelled or GroupStatus.Completed)
+        if (group.Status is GroupStatus.Cancelled or GroupStatus.Completed || group.StartAt <= now)
         {
             await transaction.RollbackAsync(cancellationToken);
             return OperationResult<ParticipantStatus?>.Failure(ErrorCode.Conflict, "Напускането на тази група не е възможно.");
@@ -212,10 +215,25 @@ public class GroupService : IGroupService {
 
         if (wasRegistered)
         {
-            var registeredCount = group.Members.Count(
-                m => m.ParticipantStatus == ParticipantStatus.Registered);
-            var waitingCount = group.Members.Count(
-                m => m.ParticipantStatus == ParticipantStatus.Waitlisted);
+            var waitlistedUserIds = group.Members
+                .Where(m => m.ParticipantStatus == ParticipantStatus.Waitlisted)
+                .Select(m => m.UserId)
+                .Distinct()
+                .ToList();
+
+            var activityCounts = waitlistedUserIds.Count == 0
+                ? new Dictionary<string, int>()
+                : await db.GroupMembers
+                    .AsNoTracking()
+                    .Where(m => waitlistedUserIds.Contains(m.UserId)
+                                && m.GroupId != groupId
+                                && m.ParticipantStatus == ParticipantStatus.Registered)
+                    .GroupBy(m => m.UserId)
+                    .Select(g => new { UserId = g.Key, Count = g.Count() })
+                    .ToDictionaryAsync(x => x.UserId, x => x.Count, cancellationToken);
+
+            var registeredCount = group.Members.Count(m => m.ParticipantStatus == ParticipantStatus.Registered);
+            var waitingCount = group.Members.Count(m => m.ParticipantStatus == ParticipantStatus.Waitlisted);
 
             var admissionCount = group.RequireEvenPlayerCount
                 ? ParticipationRules.GetEvenGroupAdmissionCount(
@@ -224,7 +242,7 @@ public class GroupService : IGroupService {
 
             for (var i = 0; i < admissionCount; i++)
             {
-                var next = ParticipationRules.NextFromWaitlist(group.Members);
+                var next = ParticipationRules.NextFromWaitlist(group.Members, activityCounts);
                 if (next is null) break;
 
                 next.ParticipantStatus = ParticipantStatus.Registered;
@@ -285,6 +303,12 @@ public class GroupService : IGroupService {
 
     public Task<List<Group>> ListByOrganizerAsync(string userId) =>
         Query().Where(g => g.OrganizerId == userId).ToListAsync();
+
+    public Task<List<Group>> ListForUserAsync(string userId) =>
+        Query().Where(g => g.OrganizerId == userId || g.Members.Any(m => m.UserId == userId)).ToListAsync();
+
+    public Task<Group?> GetByIdAsync(int groupId) =>
+        Query().FirstOrDefaultAsync(g => g.GroupId == groupId);
 
     public Task<List<Group>> ListAllAsync() =>
         Query().ToListAsync();
@@ -431,7 +455,7 @@ public class GroupService : IGroupService {
             OrganizerId = organizerId,
             SportId = input.SportId!.Value,
             DistrictId = input.DistrictId,
-            CustomLocation = input.CustomLocation!.Trim(),
+            CustomLocation = input.CustomLocation?.Trim(),
             StartAt = input.Date!.Value.ToDateTime(input.StartTime!.Value),
             EndAt = input.EndTime is TimeOnly endTime
     ? input.Date!.Value.ToDateTime(endTime)
@@ -461,5 +485,10 @@ public class GroupService : IGroupService {
             .Include(g => g.District)
             .Include(g => g.Organizer)
             .Include(g => g.Members)
+                .ThenInclude(m => m.User)
+                    .ThenInclude(u => u.Contacts)
+            .Include(g => g.Venue)
+            .Include(g => g.TimeSlot)
+                .ThenInclude(t => t!.Venue)
             .OrderByDescending(g => g.StartAt);
 }

@@ -4,82 +4,75 @@ using Microsoft.EntityFrameworkCore;
 using Sporty.Data.Contexts;
 using Sporty.Data.Entities;
 using Sporty.Web.Models;
+using Sporty.Services.Groups;
 
 namespace Sporty.Web.Controllers;
 
 public class HomeController : Controller
 {
-    private readonly SportyDbContext _context;
-
-    public HomeController(SportyDbContext context)
+    private readonly IGroupService _groupService;
+    public HomeController(IGroupService groupService)
     {
-        _context = context;
+        _groupService = groupService;
     }
 
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        var now = DateTime.SpecifyKind(DateTime.Now, DateTimeKind.Unspecified);
+        var groups = await _groupService.ListAllAsync();
 
-        var rawGroups = await _context.Groups
-            .AsNoTracking()
-            .Where(g => g.StartAt >= now &&
-                        g.Status != GroupStatus.Cancelled &&
-                        g.Status != GroupStatus.Completed)
-            .OrderBy(g => g.StartAt)
+        var sofiaTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Sofia");
+        var nowSofia = TimeZoneInfo.ConvertTime(
+            DateTimeOffset.UtcNow, sofiaTimeZone).DateTime;
+
+        var upcomingGames = groups
+            .Where(g => (g.TimeSlot?.StartAt ?? g.StartAt) > nowSofia &&
+                        (g.Status is GroupStatus.Open or GroupStatus.Full or GroupStatus.Confirmed))
+            .OrderBy(g => g.TimeSlot?.StartAt ?? g.StartAt)
             .Take(4)
-            .Select(g => new
+            .Select(g =>
             {
-                g.GroupId,
-                SportName = g.Sport != null ? g.Sport.SportName : null,
-                g.StartAt,
-                EndAt = g.TimeSlot != null ? (DateTime?)g.TimeSlot.EndAt : null,
-                VenueAddress = g.Venue != null ? g.Venue.Address : null,
-                VenueDistrict = g.Venue != null && g.Venue.District != null ? g.Venue.District.DistrictName : null,
-                GroupDistrict = g.District != null ? g.District.DistrictName : null,
-                g.CustomLocation,
-                g.MinMembers,
-                g.MaxMembers,
-                RegisteredCount = g.Members.Count(m => m.ParticipantStatus == ParticipantStatus.Registered),
-                g.Status
+                var venue = g.TimeSlot?.Venue ?? g.Venue;
+                var startAt = g.TimeSlot?.StartAt ?? g.StartAt;
+                var endAt = g.TimeSlot?.EndAt;
+
+                var registeredCount = g.Members.Count(
+                    m => m.ParticipantStatus == ParticipantStatus.Registered);
+
+                var sportName = g.Sport?.SportName ?? "Спорт";
+                var locationBase = !string.IsNullOrWhiteSpace(g.CustomLocation)
+                    ? g.CustomLocation
+                    : venue?.Address;
+
+                var district = g.District?.DistrictName
+                    ?? venue?.District?.DistrictName;
+
+                var locationLabel = (locationBase, district) switch
+                {
+                    (not null, not null) => $"{locationBase} • {district}",
+                    (not null, null) => locationBase,
+                    (null, not null) => district,
+                    _ => "София"
+                };
+
+                var title = !string.IsNullOrWhiteSpace(locationBase)
+                    ? $"{sportName} — {locationBase}"
+                    : sportName;
+
+                return new UpcomingGameItemViewModel
+                {
+                    GroupId = g.GroupId,
+                    SportName = sportName,
+                    Title = title,
+                    StartAt = startAt,
+                    EndAt = endAt,
+                    LocationLabel = locationLabel,
+                    MinMembers = g.MinMembers,
+                    MaxMembers = g.MaxMembers,
+                    RegisteredCount = registeredCount,
+                    Status = g.Status
+                };
             })
-            .ToListAsync(cancellationToken);
-
-        var upcomingGames = rawGroups.Select(g =>
-        {
-            var sportName = string.IsNullOrWhiteSpace(g.SportName) ? "Спорт" : g.SportName;
-            var locationBase = !string.IsNullOrWhiteSpace(g.VenueAddress)
-                ? g.VenueAddress
-                : (!string.IsNullOrWhiteSpace(g.CustomLocation) ? g.CustomLocation : null);
-            var districtName = !string.IsNullOrWhiteSpace(g.VenueDistrict)
-                ? g.VenueDistrict
-                : g.GroupDistrict;
-
-            var title = !string.IsNullOrWhiteSpace(locationBase)
-                ? $"{sportName} — {locationBase}"
-                : sportName;
-
-            var locationLabel = (locationBase, districtName) switch
-            {
-                (not null, not null) => $"{locationBase} • {districtName}",
-                (not null, null) => locationBase,
-                (null, not null) => districtName,
-                _ => "София"
-            };
-
-            return new UpcomingGameItemViewModel
-            {
-                GroupId = g.GroupId,
-                SportName = sportName,
-                Title = title,
-                StartAt = g.StartAt,
-                EndAt = g.EndAt,
-                LocationLabel = locationLabel,
-                MinMembers = g.MinMembers,
-                MaxMembers = g.MaxMembers,
-                RegisteredCount = g.RegisteredCount,
-                Status = g.Status
-            };
-        }).ToList();
+            .ToList();
 
         return View(new HomeIndexViewModel
         {

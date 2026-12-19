@@ -457,6 +457,73 @@ body {
             outline-offset: 2px;
         }
 
+/* Registration contact methods */
+#contacts-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.contact-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid #dfe8e1;
+    border-radius: 12px;
+    background-color: #f8fbf8;
+}
+
+.contact-entry select,
+.contact-entry input {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid #dfe8e1;
+    border-radius: 10px;
+    background-color: #ffffff;
+    color: #18352b;
+    font-size: 14px;
+}
+
+.contact-entry select:focus,
+.contact-entry input:focus {
+    outline: 2px solid #126748;
+    outline-offset: 2px;
+}
+
+.contact-entry input::placeholder {
+    color: #60756b;
+}
+
+.contact-entry .remove-contact {
+    align-self: flex-start;
+    padding: 4px 0;
+    border: none;
+    background: none;
+    color: #b54747;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+#add-contact {
+    align-self: flex-start;
+    margin-top: 4px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #126748;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#add-contact:hover,
+.contact-entry .remove-contact:hover {
+    text-decoration: underline;
+}
+
+
 .sporty-auth-submit {
     min-height: 48px;
     padding: 12px;

@@ -67,11 +67,12 @@ else
                     <span>
                         Свободни места: @game.AvailablePlaces
                     </span>
-                    <button type="button"
-                            class="sporty-game-details"
-                            disabled>
+                    <a asp-controller="Groups"
+                       asp-action="Details"
+                       asp-route-id="@game.GroupId"
+                       class="btn btn-outline-success">
                         Виж групата →
-                    </button>
+                    </a>
                 </div>
             </article>
         }

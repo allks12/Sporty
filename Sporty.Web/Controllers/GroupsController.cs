@@ -103,9 +103,37 @@ public class GroupsController : Controller
         CreateGroupInput input,
         CancellationToken cancellationToken)
     {
+        var isVenue = string.Equals(input.LocationMode, "venue", StringComparison.OrdinalIgnoreCase);
+        var isCustom = string.Equals(input.LocationMode, "custom", StringComparison.OrdinalIgnoreCase);
+
+        if(!isVenue && !isCustom)
+        {
+            ModelState.AddModelError(nameof(input.LocationMode), "Невалиден режим на локация.");
+        }
+
+        if(isVenue && !input.TimeSlotId.HasValue)
+        {
+            ModelState.AddModelError(nameof(input.TimeSlotId), "Избери игрище.");
+        }
+
+        if(isCustom && !input.DistrictId.HasValue)
+        {
+            ModelState.AddModelError(nameof(input.DistrictId), "Избери район.");
+        }
+
+        if(isCustom && !input.Date.HasValue)
+        {
+            ModelState.AddModelError(nameof(input.Date), "Избери дата.");
+        }
+
+        if(isCustom && !input.StartTime.HasValue)
+        {
+            ModelState.AddModelError(nameof(input.StartTime), "Избери начален час.");
+        }
+
         if (ModelState.IsValid)
         {
-            var result = input.TimeSlotId.HasValue
+            var result = isVenue
                 ? await _groupService.CreateForTimeSlotAsync(
                     _userManager.GetUserId(User)!,
                     input.TimeSlotId.Value,
@@ -183,8 +211,10 @@ public class GroupsController : Controller
     [HttpGet]
     public async Task<IActionResult> Mine()
     {
-        var groups = await _groupService.ListByOrganizerAsync(
-            _userManager.GetUserId(User)!);
+        var userId = _userManager.GetUserId(User)!;
+        var groups = await _groupService.ListForUserAsync(userId);
+
+        ViewBag.CurrentUserId = userId;
 
         return View(groups);
     }
@@ -254,5 +284,17 @@ public class GroupsController : Controller
             latitude = location.Value.latitude,
             longitude = location.Value.longitude
         });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Details(int id)
+    {
+        var group = await _groupService.GetByIdAsync(id);
+        if (group is null)
+        {
+            return NotFound();
+        }
+
+        return View(group);
     }
 }

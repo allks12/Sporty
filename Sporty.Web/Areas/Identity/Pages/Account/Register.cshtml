@@ -36,6 +36,40 @@
         </div>
 
         <div class="sporty-auth-field">
+            <label>Начин за връзка с теб <span class="text-danger">*</span></label>
+            <p>Посочи поне един начин, по който другите участници могат да се свържат с теб.</p>
+
+        <div id="contacts-container">
+            @for (var i = 0; i < Model.Input.Contacts.Count; i++)
+            {
+                <div class="contact-entry">
+                    <select asp-for="Input.Contacts[i].ContactType"
+                            class="contact-type">
+                        <option value="">Избери платформа</option>
+                        <option value="Instagram">Instagram</option>
+                        <option value="Discord">Discord</option>
+                        <option value="Telegram">Telegram</option>
+                        <option value="WhatsApp">WhatsApp</option>
+                        <option value="Phone">Телефон</option>
+                        <option value="Other">Друго</option>
+                    </select>
+
+                    <input asp-for="Input.Contacts[i].ContactValue"
+                       class="contact-value"
+                       placeholder="Потребителско име или телефон" />
+
+                    <button type="button" class="remove-contact">Премахни</button>
+                </div>
+            }
+        </div>
+
+        <span asp-validation-for="Input.Contacts" class="text-danger"></span>
+
+        <button type="button" id="add-contact" class="sporty-auth-link">
+            + Добави още един контакт
+        </button>
+
+        <div class="sporty-auth-field">
             <label asp-for="Input.Password">Парола</label>
             <input asp-for="Input.Password"
                    placeholder="••••••••"
@@ -63,6 +97,72 @@
     </a>
 </section>
 
+
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        const container = document.getElementById("contacts-container");
+        const addButton = document.getElementById("add-contact");
+
+        function updateContactIndexes() {
+            const entries = container.querySelectorAll(".contact-entry");
+
+            entries.forEach((entry, index) => {
+                const select = entry.querySelector(".contact-type");
+                const input = entry.querySelector(".contact-value");
+
+                select.name = `Input.Contacts[${index}].ContactType`;
+                select.id = `Input_Contacts_${index}__ContactType`;
+
+                input.name = `Input.Contacts[${index}].ContactValue`;
+                input.id = `Input_Contacts_${index}__ContactValue`;
+            });
+        }
+
+        addButton.addEventListener("click", () => {
+            const entry = document.createElement("div");
+            entry.className = "contact-entry";
+
+            entry.innerHTML = `
+                <select class="contact-type">
+                    <option value="">Избери платформа</option>
+                    <option value="Instagram">Instagram</option>
+                    <option value="Discord">Discord</option>
+                    <option value="Telegram">Telegram</option>
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="Phone">Телефон</option>
+                    <option value="Other">Друго</option>
+                </select>
+
+                <input class="contact-value"
+                       type="text"
+                       maxlength="200"
+                       placeholder="Потребителско име или телефон" />
+
+                <button type="button" class="remove-contact">Премахни</button>
+            `;
+
+            container.appendChild(entry);
+            updateContactIndexes();
+        });
+
+        container.addEventListener("click", (event) => {
+            if (event.target.classList.contains("remove-contact")) {
+                const entries = container.querySelectorAll(".contact-entry");
+
+                if (entries.length > 1) {
+                    event.target.closest(".contact-entry").remove();
+                    updateContactIndexes();
+                } else {
+                    const entry = event.target.closest(".contact-entry");
+                    entry.querySelector(".contact-type").value = "";
+                    entry.querySelector(".contact-value").value = "";
+                }
+            }
+        });
+
+        updateContactIndexes();
+    </script>
 }
+

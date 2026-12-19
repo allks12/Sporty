@@ -134,4 +134,82 @@ public class GroupServiceTests {
 
         Assert.Equal(ErrorCode.NotFound, result.ErrorCode);
     }
+    
+    [Fact]
+    public void NextFromWaitlist_PrioritizesHigherActivity_ThenEarlierJoinedAt()
+    {
+        var baseTime = new DateTime(2026, 11, 8, 12, 0, 0, DateTimeKind.Utc);
+
+        var members = new List<GroupMember>
+        {
+            new()
+            {
+                GroupMemberId = 1,
+                UserId = "less-active-earlier",
+                JoinedAt = baseTime.AddMinutes(-20),
+                ParticipantStatus = ParticipantStatus.Waitlisted
+            },
+            new()
+            {
+                GroupMemberId = 2,
+                UserId = "more-active-later",
+                JoinedAt = baseTime.AddMinutes(-5),
+                ParticipantStatus = ParticipantStatus.Waitlisted
+            },
+            new()
+            {
+                GroupMemberId = 3,
+                UserId = "already-registered",
+                JoinedAt = baseTime.AddMinutes(-30),
+                ParticipantStatus = ParticipantStatus.Registered
+            }
+        };
+
+        var activityCounts = new Dictionary<string, int>
+        {
+            ["less-active-earlier"] = 1,
+            ["more-active-later"] = 4,
+            ["already-registered"] = 10
+        };
+
+        var next = ParticipationRules.NextFromWaitlist(members, activityCounts);
+
+        Assert.NotNull(next);
+        Assert.Equal("more-active-later", next!.UserId);
+    }
+
+    [Fact]
+    public void NextFromWaitlist_WhenActivityIsEqual_BreaksTieByEarlierJoinedAt()
+    {
+        var baseTime = new DateTime(2026, 11, 8, 12, 0, 0, DateTimeKind.Utc);
+
+        var members = new List<GroupMember>
+        {
+            new()
+            {
+                GroupMemberId = 1,
+                UserId = "later-user",
+                JoinedAt = baseTime.AddMinutes(-5),
+                ParticipantStatus = ParticipantStatus.Waitlisted
+            },
+            new()
+            {
+                GroupMemberId = 2,
+                UserId = "earlier-user",
+                JoinedAt = baseTime.AddMinutes(-15),
+                ParticipantStatus = ParticipantStatus.Waitlisted
+            }
+        };
+
+        var activityCounts = new Dictionary<string, int>
+        {
+            ["later-user"] = 3,
+            ["earlier-user"] = 3
+        };
+
+        var next = ParticipationRules.NextFromWaitlist(members, activityCounts);
+
+        Assert.NotNull(next);
+        Assert.Equal("earlier-user", next!.UserId);
+    }
 }

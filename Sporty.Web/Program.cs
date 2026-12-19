@@ -58,6 +58,7 @@ builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IdentitySeeder>();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IGroupInvitationService, GroupInvitationService>();
 
 var app = builder.Build();
 
