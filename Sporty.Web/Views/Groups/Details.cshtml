@@ -1,5 +1,6 @@
 ﻿@model Sporty.Data.Entities.Group
 @using Sporty.Data.Entities
+@using Sporty.Web.Weather
 
 @{
     ViewData["Title"] = "Детайли за групата";
@@ -219,12 +220,60 @@
     </div>
 }
 
-    <div class="sporty-details-weather">
-        <p class="sporty-details-weather-label">ВРЕМЕТО ЗА ИГРАТА</p>
-        <h2>Прогнозата е недостъпна</h2>
-        <p>Услугата временно не отговаря.</p>
-        <p class="sporty-details-muted">Опитай отново по-късно.</p>
-    </div>
+    @{
+        var shouldShowWeather =
+            isOutdoors == true ||
+            (venue is null && !string.IsNullOrWhiteSpace(group.CustomLocation));
+        var forecast = ViewBag.WeatherForecast as WeatherResult;
+    }
+
+    @if (shouldShowWeather)
+    {
+        <div class="sporty-details-weather">
+            <p class="sporty-details-weather-label">ВРЕМЕТО ЗА ИГРАТА</p>
+
+            @if (forecast is null || forecast.Status == WeatherStatus.Unavailable)
+            {
+                <h2>Прогнозата е недостъпна</h2>
+                <p>Услугата временно не отговаря.</p>
+                <p class="sporty-details-muted">Опитай отново по-късно.</p>
+            }
+            else if (forecast.Status == WeatherStatus.NotYetAvailable)
+            {
+                <h2>Прогнозата още не е налична</h2>
+                <p class="sporty-details-muted">
+                    Прогнозата за 5 дни напред ще се появи по-близо до датата на играта.
+                </p>
+            }
+            else
+            {
+                <h2>@(forecast.Description ?? "Прогноза")</h2>
+
+                @if (forecast.TemperatureCelsius.HasValue)
+                {
+                    <p>@forecast.TemperatureCelsius.Value.ToString("0.#") °C</p>
+                }
+
+                @if (forecast.WindSpeed.HasValue || forecast.PrecipitationProbability.HasValue)
+                {
+                    <p class="sporty-details-muted">
+                        @if (forecast.WindSpeed.HasValue)
+                        {
+                            <span>Вятър: @forecast.WindSpeed.Value.ToString("0.#") m/s</span>
+                        }
+                        @if (forecast.WindSpeed.HasValue && forecast.PrecipitationProbability.HasValue)
+                        {
+                            <span> • </span>
+                        }
+                        @if (forecast.PrecipitationProbability.HasValue)
+                        {
+                            <span>Вероятност за валеж: @Math.Round(forecast.PrecipitationProbability.Value * 100)%</span>
+                        }
+                    </p>
+                }
+            }
+        </div>
+    }
 
     @if (!isOrganizer && !isMember &&
      (group.Status is GroupStatus.Open or GroupStatus.Full))
