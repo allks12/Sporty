@@ -21,12 +21,14 @@ public class GroupsController : Controller
     private readonly IGeocodingService _geocodingService;
     private readonly IGroupInvitationService _invitationService;
     private readonly SportyDbContext _db;
+    private readonly IWeatherService _weatherService;
 
     public GroupsController(
         IGroupSearchService searchService,
         IGroupService groupService,
         UserManager<ApplicationUser> userManager,
         IGeocodingService geocodingService,
+        IWeatherService weatherService,
         SportyDbContext db, IGroupInvitationService invitationService)
     {
         _searchService = searchService;
@@ -35,6 +37,7 @@ public class GroupsController : Controller
         _geocodingService = geocodingService;
         _db = db;
         _invitationService = invitationService;
+        _weatherService = weatherService;
     }
 
     [HttpGet]
@@ -300,6 +303,65 @@ public class GroupsController : Controller
         if (group is null)
         {
             return NotFound();
+        }
+        
+        var venue = group.TimeSlot?.Venue ?? group.Venue;
+        var startAt = group.TimeSlot?.StartAt ?? group.StartAt;
+
+        var shouldShowWeather =
+            venue?.IsOutdoors == true ||
+            (venue is null && !string.IsNullOrWhiteSpace(group.CustomLocation));
+
+        if (shouldShowWeather)
+        {
+            var rawAddress = group.CustomLocation?.Trim() ?? venue?.Address?.Trim();
+            var district = group.District?.DistrictName?.Trim() ?? venue?.District?.DistrictName?.Trim();
+
+            (double latitude, double longitude)? coordinates = null;
+
+            if (!string.IsNullOrWhiteSpace(rawAddress))
+            {
+                var primaryQuery = rawAddress.Contains("sofia", StringComparison.OrdinalIgnoreCase) ||
+                                   rawAddress.Contains("софия", StringComparison.OrdinalIgnoreCase) ||
+                                   rawAddress.Contains("bulgaria", StringComparison.OrdinalIgnoreCase)
+                    ? rawAddress
+                    : $"{rawAddress}, Sofia";
+
+                coordinates = await _geocodingService.GetLocationAsync(primaryQuery);
+
+                if (coordinates is null)
+                {
+                    var parts = rawAddress.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    foreach (var part in parts.Skip(1))
+                    {
+                        if (part.Equals("Sofia", StringComparison.OrdinalIgnoreCase) ||
+                            part.Equals("Bulgaria", StringComparison.OrdinalIgnoreCase) ||
+                            part.Contains("District", StringComparison.OrdinalIgnoreCase) ||
+                            part.Contains("Stolichna", StringComparison.OrdinalIgnoreCase) ||
+                            char.IsDigit(part.FirstOrDefault()))
+                        {
+                            continue;
+                        }
+
+                        coordinates = await _geocodingService.GetLocationAsync($"{part}, Sofia");
+                        if (coordinates is not null)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (coordinates is null && !string.IsNullOrWhiteSpace(district))
+            {
+                coordinates = await _geocodingService.GetLocationAsync($"район {district}, Sofia");
+            }
+
+            var (lat, lon) = coordinates ?? (42.6977, 23.3219);
+            Console.WriteLine($"WEATHER DEBUG: raw='{rawAddress}', district='{district}', coords={(coordinates is null ? "FALLBACK_SOFIA" : $"{lat},{lon}")}");
+
+            var forecast = await _weatherService.GetForecastAsync(lat, lon, startAt);
+            ViewBag.WeatherForecast = forecast;
         }
 
         return View(group);
